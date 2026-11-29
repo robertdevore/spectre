@@ -348,6 +348,7 @@ function renderCandidates(result) {
   image($("aligned"), result?.aligned);
   image($("reference"), candidate?.thumbnail);
   $("review-actions").hidden = $("open-subject").hidden = !candidate;
+  $("enlarge-pair").hidden = !candidate || !result?.aligned;
   document.querySelector('[data-review="confirmed"]').disabled = result?.status !== "candidate" || runtime.selected !== 0;
   text($("review-state"), candidate?.decision?.toUpperCase() || (candidate ? "NEEDS REVIEW" : "PENDING"));
   const a = result?.quality;
@@ -824,6 +825,25 @@ function bind() {
     renderOperation({...operation,...saved,events:saved.events});
     notice("Review decision recorded.");
   }));
+  $("enlarge-pair").addEventListener("click",() => {
+    const result = runtime.result;
+    const candidate = result?.candidates[runtime.selected];
+    if (!candidate || !result.aligned) return;
+    const wrapper = el("div",null,"stack");
+    const pair = el("div",null,"enlarged-pair");
+    pair.append(thumbnail(result.aligned,"Aligned probe"),thumbnail(candidate.thumbnail,"Aligned reference"));
+    wrapper.append(pair);
+    if (result.quality && candidate.quality) {
+      const quality = el("dl",null,"metrics");
+      metrics(quality,[
+        ["Sharpness · probe / reference",`${result.quality.sharpness} / ${candidate.quality.sharpness}`],
+        ["Exposure · probe / reference",`${result.quality.brightness} / ${candidate.quality.brightness}`],
+        ["Face pixels · probe / reference",`${result.quality.face_px} / ${candidate.quality.face_px}`],
+      ]);
+      wrapper.append(quality);
+    }
+    dialog("Aligned face comparison",wrapper);
+  });
   $("open-subject").addEventListener("click",() => safely(() => showDossier(runtime.result.candidates[runtime.selected].subject)));
   $("demo-run").addEventListener("click",() => safely(demoRun));
   $("demo-reset").addEventListener("click",() => safely(async () => {

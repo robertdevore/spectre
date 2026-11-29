@@ -116,3 +116,5 @@ body[data-presentation=cinematic] .replay .portraits button{animation:cue .38s e
 .selection-preview .selection-box{fill:none;stroke:var(--green);stroke-width:2;vector-effect:non-scaling-stroke}
 .selection-preview text{fill:var(--green);font:30px var(--mono)}
 body.unlocked:not([data-presentation=instant]) main{animation:reveal .25s ease-out}
+.enlarged-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.enlarged-pair img{width:100%;height:auto;aspect-ratio:1;border:1px solid var(--line)}

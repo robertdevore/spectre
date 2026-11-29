@@ -71,9 +71,12 @@ async function main() {
     const list = frames.map((frame,i) => "file '"+frame.name+"'\n" +
       "duration " + (i+1<frames.length ? frames[i+1].time-frame.time : 0.4)).join("\n");
     fs.writeFileSync(path.join(state,"clip.ffconcat"), list+"\nfile '"+final+"'\n");
+    const measured = frames.at(-1).time + 0.4;
+    const rate = 3.48 / measured;
     execFileSync("ffmpeg",["-nostdin","-v","error","-y","-f","concat","-safe","1","-i",path.join(state,"clip.ffconcat"),
-      "-vf","fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2","-pix_fmt","yuv420p","-an","-c:v","libx264","-preset","veryfast",
-      "-crf","18","-movflags","+faststart",path.join(assets,"live-selection.mp4")]);
+      "-vf",`setpts=${rate}*PTS,fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2`,"-t","3.466667",
+      "-pix_fmt","yuv420p","-an","-c:v","libx264","-preset","veryfast",
+      "-crf","17","-movflags","+faststart",path.join(assets,"live-selection.mp4")]);
     await screenshot("selection", ".vision");
     await dispatchScenario("probe", "CANDIDATE FOR MANUAL REVIEW");
     await page.getByRole("button",{name:"Enlarge aligned faces"}).waitFor();

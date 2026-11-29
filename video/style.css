@@ -32,3 +32,4 @@ body{font-family:Inter,Arial,sans-serif;color:#edf1ec}
 .film .ink{position:absolute;inset:0;background:linear-gradient(90deg,#101613 12%,#101613f0 37%,#10161333 67%,#10161311)}
 .film .callouts{display:grid;gap:15px;margin-top:32px;width:548px}
 .film .callouts span{display:block;border-left:2px solid #a9d3b5;font-size:31px;background:#202b24;padding:12px 17px;color:#dbe6de}
+.film .scope-primary img,.film .ledger-front img,.film .privacy-panel img,.film .compare-follow img{object-fit:contain}

@@ -19,9 +19,11 @@ Run these from this directory. HyperFrames 0.9.106, Node, FFmpeg and Chrome are 
 npx hyperframes@0.9.106 preview
 npx hyperframes@0.9.106 check --json
 HYPERFRAMES_BROWSER_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  npx hyperframes@0.9.106 render --fps 30 --workers 3 --quality looks --output dist/spectre-render.mp4
+  npx hyperframes@0.9.106 render --fps 30 --workers 1 --quality standard --output dist/spectre-render.mp4
 ./tools/mux.sh
 ```
+
+The HyperFrames CLI checks for one GiB of free scratch space. This project also includes `tools/stream.mjs`, which takes the installed HyperFrames 0.9.106 producer module and Chrome executable paths. It uses the same producer with one capture worker and feeds frames straight into the encoder.
 
 The preview can also open in the HyperFrames desktop app. Run `../.venv/bin/python tools/compose.py` to regenerate authored blocks and caption timing. Run `../.venv/bin/python tools/audio.py` to rebuild the original mix from the cached takes. `tools/voice.py` reads cached takes by default. Its `--generate` flag makes an ElevenLabs request for a missing or edited line.
 

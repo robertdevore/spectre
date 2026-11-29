@@ -58,24 +58,24 @@ def scenes():
        copy("Set the<br>scope.", "Use an authorized case or registry.",
             '<div class="callouts"><span>Active consent required</span></div>')
        +img("case.png","scope-case","left:1102px;top:231px;width:710px;height:540px","scope-secondary","Authorized subjects and case timeline")
-       +img("scope.png","scope-controls","left:800px;top:298px;width:373px;height:555px","scope-primary","Scope selector and operator authorization")
+       +img("scope.png","scope-controls","left:800px;top:257px;width:340px;height:602px","scope-primary","Scope selector and operator authorization")
        +label("Selected case only", "left:1242px;top:820px;")
     )
     review = (
        copy("Review the<br>candidate.", "Compare both aligned faces.",
             '<div class="callouts"><span>Raw similarity score</span><span>Operator decision</span></div>')
        +img("comparison.png","review-pair","left:808px;top:244px;width:660px;height:555px","compare-main","Enlarged aligned face comparison with measured quality")
-       +img("decision.png","review-dossier","left:1488px;top:421px;width:316px;height:488px","compare-follow","SPECTRE manual candidate review")
+       +img("decision.png","review-dossier","left:1488px;top:421px;width:316px;height:482px","compare-follow","SPECTRE manual candidate review")
     )
     receipt = (
        copy("Check the<br>record.", "Reopen the operation. Verify its receipt.")
        +img("case.png","history-case","left:791px;top:226px;width:1063px;height:666px","ledger-base","Real timeline for a synthetic case")
-       +img("receipt.png","history-receipt","left:1106px;top:370px;width:654px;height:520px","ledger-front","Evidence receipts for the operation")
+       +img("receipt.png","history-receipt","left:1052px;top:412px;width:748px;height:432px","ledger-front","Evidence receipts for the operation")
     )
     local = (
        copy("Keep data<br>local.", None,
             '<div class="callouts"><span>Probe images discarded by default</span><span>Stored references encrypted</span><span>Revocation removes references</span></div>')
-       +img("revocation.png","privacy-dossier","left:808px;top:243px;width:994px;height:580px","privacy-panel","Revoked synthetic subject with no retained references")
+       +img("revocation.png","privacy-dossier","left:808px;top:243px;width:994px;height:530px","privacy-panel","Revoked synthetic subject with no retained references")
        +label("Revoked enrollment", "left:1092px;top:853px;")
     )
     close = (
@@ -130,7 +130,7 @@ def main():
         hosts.append(f'<div id="{name}" class="clip" data-start="{start}" data-duration="{duration}" data-track-index="1" data-track-kind="graphics" data-composition-id="{name}" data-composition-src="compositions/{name}.html" data-width="1920" data-height="1080"></div>')
     root = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>SPECTRE · One case, from image to receipt</title>
-<link rel="stylesheet" href="style.css"><script src="assets/gsap.min.js"></script><script src="motion.js"></script></head>
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="style.css"><script src="assets/gsap.min.js"></script><script src="motion.js"></script></head>
 <body><main id="spectre-film" data-composition-id="spectre-film" data-width="1920" data-height="1080" data-duration="{SCENES[-1]}" data-fps="30">
 '''+"\n".join(hosts)+f'''
 <audio id="spectre-master" class="clip" src="assets/master.m4a" data-start="0" data-duration="{SCENES[-1]}" data-track-index="8" data-volume="1"></audio>

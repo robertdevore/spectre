@@ -1,0 +1,98 @@
+from src.store import val, seal, unseal, record
+from src.registry import clean_text
+
+export func case_save(db,cfg,data) {
+    let detail := {"title":clean_text(data,"title",120,true),"description":clean_text(data,"description",2000,false),
+        "notes":clean_text(data,"notes",4000,false)}
+    let status := val(data,"status","open")
+    if status != "open" && status != "closed" { throw("Input: Invalid case status") }
+    mut id := val(data,"id","")
+    if id == "" {
+        id = uuid_v4()
+        db_execute(db,"INSERT INTO cases VALUES(?,?,?,?,?)",[id,seal(cfg,"case",id,detail),now(),now(),status])
+    } else {
+        if len(db_query(db,"SELECT id FROM cases WHERE id=?",[id])) == 0 { throw("Input: Case unavailable") }
+        db_execute(db,"UPDATE cases SET detail=?,updated=?,status=? WHERE id=?",[seal(cfg,"case",id,detail),now(),status,id])
+    }
+    record(db,cfg,"case_saved",null,status)
+    return {"id":id}
+}
+
+export func case_link(db,cfg,data) {
+    let id := val(data,"id","")
+    let subject := val(data,"subject","")
+    if len(db_query(db,"SELECT id FROM cases WHERE id=? AND status='open'",[id])) == 0 { throw("Input: An open case is required") }
+    if len(db_query(db,"SELECT id FROM subjects WHERE id=? AND status='active' AND expires>?",[subject,now()])) == 0 { throw("Input: An active subject is required") }
+    if val(data,"remove",false) {
+        db_execute(db,"DELETE FROM case_subjects WHERE case_id=? AND subject_id=?",[id,subject])
+        db_execute(db,"DELETE FROM candidates WHERE job_id IN (SELECT id FROM jobs WHERE case_id=?) AND ref_id IN (SELECT id FROM refs WHERE subject_id=?)",[id,subject])
+    } else {
+        db_execute(db,"INSERT OR IGNORE INTO case_subjects VALUES(?,?)",[id,subject])
+    }
+    record(db,cfg,"case_membership",null,"updated")
+    return {"id":id}
+}
+
+func case_row(cfg,row) {
+    mut item := unseal(cfg,"case",row["id"],row["detail"])
+    item["id"] = row["id"]
+    item["created"] = row["created"]
+    item["updated"] = row["updated"]
+    item["status"] = row["status"]
+    return item
+}
+
+export func cases(db,cfg) {
+    mut result := []
+    for row in db_query(db,"SELECT * FROM cases ORDER BY updated DESC LIMIT 100",[]) {
+        result = push(result,case_row(cfg,row))
+    }
+    return result
+}
+
+export func case_detail(db,cfg,id) {
+    let rows := db_query(db,"SELECT * FROM cases WHERE id=?",[id])
+    if len(rows) == 0 { throw("Input: Case unavailable") }
+    mut item := case_row(cfg,rows[0])
+    item["subjects"] = db_query(db,"SELECT subject_id FROM case_subjects WHERE case_id=?",[id])
+    mut artifacts := []
+    for row in db_query(db,"SELECT id,created,expires,contents FROM artifacts WHERE case_id=? AND expires>? ORDER BY created DESC LIMIT 50",[id,now()]) {
+        let payload := unseal(cfg,"artifact",row["id"],row["contents"])
+        artifacts = push(artifacts,{"id":row["id"],"name":payload["name"],"created":row["created"],"expires":row["expires"]})
+    }
+    item["artifacts"] = artifacts
+    item["timeline"] = db_query(db,"SELECT id,kind,created,status,milliseconds,receipt FROM jobs WHERE case_id=? ORDER BY created DESC LIMIT 150",[id])
+    return item
+}
+
+export func artifact_add(db,cfg,data) {
+    let case_id := clean_text(data,"case_id",64,true)
+    let name := clean_text(data,"name",120,true)
+    let contents := clean_text(data,"contents",262144,true)
+    let days := val(data,"days",30)
+    if val(data,"authorized",false) != true { throw("Input: Confirm authorization to retain this text artifact") }
+    if !is_int(days) || days<1 || days>3650 { throw("Input: Retention must be 1–3650 days") }
+    if len(db_query(db,"SELECT id FROM cases WHERE id=? AND status='open'",[case_id])) == 0 {
+        throw("Input: An open case is required")
+    }
+    let id := uuid_v4()
+    db_execute(db,"INSERT INTO artifacts VALUES(?,?,?,?,?)",
+        [id,case_id,seal(cfg,"artifact",id,{"name":name,"contents":contents}),now(),now()+days*86400])
+    record(db,cfg,"case_artifact_added",null,"retained")
+    return {"id":id}
+}
+
+export func artifact_get(db,cfg,data) {
+    let id := clean_text(data,"id",64,true)
+    let rows := db_query(db,"SELECT contents FROM artifacts WHERE id=? AND expires>?",[id,now()])
+    if len(rows) == 0 { throw("Input: Artifact unavailable") }
+    return unseal(cfg,"artifact",id,rows[0]["contents"])
+}
+
+export func artifact_delete(db,cfg,data) {
+    let id := clean_text(data,"id",64,true)
+    artifact_get(db,cfg,data)
+    db_execute(db,"DELETE FROM artifacts WHERE id=?",[id])
+    record(db,cfg,"case_artifact_deleted",null,"purged")
+    return {"id":id}
+}

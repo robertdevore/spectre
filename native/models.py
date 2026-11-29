@@ -12,11 +12,10 @@ MODELS = MANIFEST["models"]
 
 def verified(model):
     path = ROOT / "models" / model["file"]
-    return (
-        path.is_file()
-        and path.stat().st_size == model["bytes"]
-        and hashlib.file_digest(path.open("rb"), "sha256").hexdigest() == model["sha256"]
-    )
+    if not path.is_file() or path.stat().st_size != model["bytes"]:
+        return False
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest() == model["sha256"]
 
 
 def install(model):

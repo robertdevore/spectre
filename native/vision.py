@@ -4,7 +4,7 @@ import binascii
 from io import BytesIO
 import hashlib
 import json
-from pathlib import Path
+import math
 import sys
 import time
 import warnings
@@ -145,7 +145,7 @@ def analyze(data):
     result.update(
         status="ready", aligned=b64(thumbnail), thumbnail_bytes=len(thumbnail),
         vector=(vector / norm).round(7).tolist(),
-        digest=hashlib.sha256(f"{width}x{height}|".encode() + image.tobytes()).hexdigest(),
+        digest=hashlib.sha256(f"{width}x{height}|{index}|".encode() + image.tobytes()).hexdigest(),
         embed_load_ms=round((loaded - detected) * 1000, 2),
         embed_ms=round((finished - loaded) * 1000, 2),
     )
@@ -174,6 +174,22 @@ def package_key(data):
                                       n=32768, r=8, p=1, maxmem=64 << 20))}
 
 
+def verify_thumbnail(data):
+    raw = b64decode(data["image"], validate=True)
+    image, source = decode(raw)
+    if source != "WEBP" or image.width != image.height or image.width not in (96, 128, 160, 224):
+        raise InputError("Invalid thumbnail dimensions or format.")
+    supplied = data["quality"]
+    quality = {}
+    for name, maximum in (("brightness", 255), ("sharpness", 1_000_000), ("face_px", 960)):
+        value = supplied.get(name)
+        if type(value) not in (float, int) or not math.isfinite(value) or not 0 <= value <= maximum:
+            raise InputError("Invalid quality measurement.")
+        quality[name] = value
+    encoded = webp(image, 80)
+    return {"image": b64(encoded), "bytes": len(encoded), "quality": quality}
+
+
 def main():
     try:
         action = sys.argv[1]
@@ -181,7 +197,8 @@ def main():
             result = system(sys.argv[2])
         else:
             data = json.loads(sys.stdin.buffer.read(8 * 1024 * 1024 + 1))
-            result = analyze(data) if action == "analyze" else package_key(data)
+            operations = {"analyze": analyze, "package_key": package_key, "thumbnail": verify_thumbnail}
+            result = operations[action](data)
         print(json.dumps(result, allow_nan=False, separators=(",", ":")))
     except InputError as error:
         print(json.dumps({"error": str(error)}))

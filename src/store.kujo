@@ -1,0 +1,97 @@
+from src.schema import initial_schema, second_schema, third_schema
+
+export func val(data, key, fallback) {
+    if has_key(data, key) { return data[key] }
+    return fallback
+}
+
+export func connection(cfg) {
+    let db := db_connect("sqlite", cfg["state"] + "/spectre.sqlite")
+    db_query(db, "PRAGMA busy_timeout=4000", [])
+    db_execute(db, "PRAGMA foreign_keys=ON", [])
+    db_query(db, "PRAGMA secure_delete=ON", [])
+    return db
+}
+
+export func begin_write(db) {
+    db_begin(db)
+    db_execute(db, "UPDATE settings SET value=value WHERE name='write_lock'", [])
+}
+
+export func migrate(cfg) {
+    let db := connection(cfg)
+    db_query(db, "PRAGMA journal_mode=DELETE", [])
+    db_begin(db)
+    try {
+        let version := db_query(db, "PRAGMA user_version", [])[0]["user_version"]
+        if version == 0 { initial_schema(db) }
+        if version < 2 { second_schema(db) }
+        if version < 3 { third_schema(db) }
+        if version > 3 { throw("Unsupported database version") }
+        let interrupted := db_query(db, "SELECT id FROM jobs WHERE status IN ('running','cancelling')", [])
+        for job in interrupted {
+            db_execute(db, "UPDATE jobs SET status='failed', error='Server interrupted', finished=? WHERE id=?", [now(),job["id"]])
+            event(db, job["id"], "processing_failure")
+            let receipt := record(db, cfg, "processing_failure", job["id"], "interrupted")
+            db_execute(db, "UPDATE jobs SET receipt=? WHERE id=?", [receipt,job["id"]])
+        }
+        expire(db, cfg)
+        db_commit(db)
+    } except err {
+        db_rollback(db)
+        throw(err)
+    }
+    db_close(db)
+}
+
+export func seal(cfg, lane, id, payload) {
+    return aes_encrypt(to_json(payload), hmac_sha256(cfg["key"], "storage|" + lane + "|" + id))
+}
+
+export func unseal(cfg, lane, id, payload) {
+    return parse_json(aes_decrypt(payload, hmac_sha256(cfg["key"], "storage|" + lane + "|" + id)))
+}
+
+export func event(db, job, kind) {
+    db_execute(db, "INSERT INTO events(time,job_id,kind) VALUES(?,?,?)", [now(),job,kind])
+}
+
+export func record(db, cfg, action, job, outcome) {
+    let latest := db_query(db, "SELECT mac FROM receipts ORDER BY seq DESC LIMIT 1", [])
+    mut previous := "genesis"
+    if len(latest) > 0 { previous = latest[0]["mac"] }
+    let id := uuid_v4()
+    let payload := to_json({"id":id,"action":action,"operation":job,"outcome":outcome,"time":now(),"previous":previous,"schema":1})
+    let mac := hmac_sha256(cfg["audit_key"], payload)
+    db_execute(db, "INSERT INTO receipts(id,payload,mac) VALUES(?,?,?)", [id,payload,mac])
+    return id
+}
+
+export func verify_receipts(db, cfg) {
+    mut previous := "genesis"
+    mut checked := 0
+    for row in db_query(db, "SELECT payload,mac FROM receipts ORDER BY seq", []) {
+        let payload := parse_json(row["payload"])
+        if payload["previous"] != previous || !hmac_sha256_verify(cfg["audit_key"], row["payload"], row["mac"]) {
+            return {"valid":false,"verified":checked}
+        }
+        previous = row["mac"]
+        checked += 1
+    }
+    return {"valid":true,"verified":checked,"head":previous}
+}
+
+export func expire(db, cfg) {
+    if len(db_query(db, "SELECT id FROM subjects WHERE expires<=? LIMIT 1", [now()])) > 0 {
+        let result := db_execute(db, "DELETE FROM subjects WHERE expires<=?", [now()])
+        record(db, cfg, "retention_expired", null, "purged")
+    }
+    if len(db_query(db,"SELECT id FROM artifacts WHERE expires<=? LIMIT 1",[now()])) > 0 {
+        db_execute(db,"DELETE FROM artifacts WHERE expires<=?",[now()])
+        record(db,cfg,"case_artifacts_expired",null,"purged")
+    }
+}
+
+export func scope_condition() {
+    return " s.status='active' AND s.expires>? AND (?='' OR EXISTS (SELECT 1 FROM case_subjects cs WHERE cs.case_id=? AND cs.subject_id=s.id)) "
+}

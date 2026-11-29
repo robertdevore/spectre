@@ -1,0 +1,259 @@
+from src.store import connection, begin_write, val, seal, unseal, event, expire, record, scope_condition
+from src.registry import save_reference, clean_text
+from src.worker import safe_worker, vector_score
+
+export let model_contract := "YuNet-2023mar / SFace-2021dec-f32"
+
+func start_job(db,cfg,data,id,kind,scope,case_id,subject) {
+    begin_write(db)
+    try {
+        expire(db,cfg)
+        if len(db_query(db,"SELECT id FROM jobs WHERE status IN ('running','cancelling') LIMIT 1",[])) > 0 {
+            throw("Input: The processing worker is busy")
+        }
+        if case_id != "" && len(db_query(db,"SELECT id FROM cases WHERE id=? AND status='open'",[case_id])) == 0 {
+            throw("Input: Select an open case")
+        }
+        if kind == "enroll" && len(db_query(db,"SELECT id FROM subjects WHERE id=? AND status='active' AND expires>?",[subject,now()])) == 0 {
+            throw("Input: Select an active subject")
+        }
+        mut case_link := null
+        if case_id != "" { case_link = case_id }
+        db_execute(db,"INSERT INTO jobs(id,kind,scope,case_id,status,created,model,config_version,config_fingerprint) VALUES(?,?,?,?,?,?,?,?,?)",
+            [id,kind,scope,case_link,"running",now(),model_contract,1,cfg["fingerprint"]])
+        event(db,id,"image_received")
+        db_commit(db)
+    } except err {
+        db_rollback(db)
+        throw(err)
+    }
+}
+
+func compare(db,cfg,id,case_id,vector) {
+    event(db,id,"comparison_initiated")
+    let rows := db_query(db,"SELECT r.id,r.subject_id,r.embedding FROM refs r JOIN subjects s ON s.id=r.subject_id WHERE " + scope_condition() + " AND r.model=? LIMIT 2001",
+        [now(),case_id,case_id,model_contract])
+    if len(rows) > 2000 { throw("Input: Scope exceeds 2,000 references. Select a smaller case scope") }
+    mut best := {}
+    for ref in rows {
+        let score := vector_score(vector,unseal(cfg,"embedding",ref["id"],ref["embedding"]))
+        if score >= cfg["shortlist_threshold"] {
+            let subject := ref["subject_id"]
+            if has_key(best,subject) == 0 || best[subject]["score"] < score {
+                best[subject] = {"ref":ref["id"],"score":score}
+            }
+        }
+    }
+    let ranked := sort_by(values(best),func(a,b) {
+        if a["score"] > b["score"] { return -1 }
+        if a["score"] < b["score"] { return 1 }
+        return 0
+    })
+    mut status := "no_candidate"
+    if len(ranked) > 0 {
+        status = "inconclusive"
+        if ranked[0]["score"] >= cfg["review_threshold"] {
+            if len(ranked) == 1 || ranked[0]["score"] - ranked[1]["score"] >= cfg["ambiguity_margin"] {
+                status = "candidate"
+            }
+        }
+    }
+    mut count := 0
+    for row in ranked {
+        db_execute(db,"INSERT INTO candidates(job_id,ref_id,score) VALUES(?,?,?)",[id,row["ref"],row["score"]])
+        event(db,id,"candidate_returned")
+        count += 1
+        if count == 8 { break }
+    }
+    return {"status":status,"evaluated":len(rows)}
+}
+
+func finish(db,cfg,data,id,kind,scope,case_id,subject,vision,started) {
+    begin_write(db)
+    try {
+        expire(db,cfg)
+        let job := db_query(db,"SELECT status FROM jobs WHERE id=?",[id])[0]
+        if job["status"] == "cancelling" {
+            db_execute(db,"UPDATE jobs SET status='cancelled' WHERE id=?",[id])
+            db_commit(db)
+            return {"id":id,"status":"cancelled","faces":[],"warnings":[]}
+        }
+        if job["status"] != "running" { throw("Input: Operation unavailable") }
+        let status := val(vision,"status","failed")
+        mut final_status := status
+        mut evaluated := 0
+        mut warning := val(vision,"error",null)
+        mut summary := null
+        if status != "failed" {
+            event(db,id,"image_validated")
+            event(db,id,"image_normalized")
+            if len(vision["faces"]) > 0 { event(db,id,"face_detected") }
+            event(db,id,"analysis_completed")
+            summary = {"faces":len(vision["faces"]),"width":vision["width"],"height":vision["height"],
+                "bytes":vision["bytes"],"format":vision["format"],"decode_ms":vision["decode_ms"],
+                "detect_ms":vision["detect_ms"],"detector_load_ms":vision["detector_load_ms"],
+                "embed_ms":val(vision,"embed_ms",null),"embed_load_ms":val(vision,"embed_load_ms",null)}
+            if status == "ready" && kind == "enroll" {
+                mut original := ""
+                if val(data,"retain_original",false) == true && cfg["retain_original"] { original = data["image"] }
+                try {
+                    save_reference(db,cfg,subject,model_contract,vision,original)
+                    db_execute(db,"INSERT INTO job_subjects VALUES(?,?)",[id,subject])
+                    final_status = "enrolled"
+                } except err {
+                    final_status = "failed"
+                    warning = "Enrollment refused. Check consent and duplicate references."
+                }
+            }
+            if status == "ready" && scope != "analysis" && kind == "analyze" {
+                if case_id != "" && len(db_query(db,"SELECT id FROM cases WHERE id=? AND status='open'",[case_id])) == 0 {
+                    final_status = "failed"
+                    warning = "The selected case was closed during processing."
+                } else {
+                    let compare_started := performance_now()
+                    let output := compare(db,cfg,id,case_id,vision["vector"])
+                    final_status = output["status"]
+                    evaluated = output["evaluated"]
+                    summary["compare_ms"] = performance_now()-compare_started
+                }
+            }
+        }
+        if final_status == "failed" { event(db,id,"processing_failure") }
+        record(db,cfg,"image_ingestion",id,status)
+        let receipt := record(db,cfg,kind,id,final_status)
+        if kind == "analyze" && scope != "analysis" && status == "ready" {
+            record(db,cfg,"authorized_comparison",id,final_status)
+        }
+        event(db,id,"receipt_generated")
+        let elapsed := performance_now()-started
+        mut encoded := null
+        if summary != null { encoded = seal(cfg,"job",id,summary) }
+        db_execute(db,"UPDATE jobs SET status=?, finished=?, milliseconds=?, receipt=?, error=?, evaluated=?, summary=? WHERE id=?",
+            [final_status,now(),elapsed,receipt,warning,evaluated,encoded,id])
+        db_commit(db)
+        return {"id":id,"status":final_status,"error":warning}
+    } except err {
+        db_rollback(db)
+        throw(err)
+    }
+}
+
+func mark_failure(db,cfg,id,reason) {
+    begin_write(db)
+    try {
+        let rows := db_query(db,"SELECT status FROM jobs WHERE id=?",[id])
+        if len(rows) > 0 && rows[0]["status"] == "cancelling" {
+            db_execute(db,"UPDATE jobs SET status='cancelled' WHERE id=?",[id])
+        }
+        if len(rows) > 0 && rows[0]["status"] == "running" {
+            let receipt := record(db,cfg,"processing_failure",id,"failed")
+            event(db,id,"processing_failure")
+            db_execute(db,"UPDATE jobs SET status='failed',error=?,receipt=?,finished=? WHERE id=?",[reason,receipt,now(),id])
+        }
+        db_commit(db)
+    } except err {
+        db_rollback(db)
+        throw(err)
+    }
+}
+
+export func run_job(cfg,data) {
+    let id := clean_text(data,"id",64,true)
+    let image := clean_text(data,"image",6990508,true)
+    if len(image) > (cfg["max_bytes"]+2)*4/3 { throw("Input: Image exceeds configured size limit") }
+    let kind := val(data,"kind","analyze")
+    let scope := val(data,"scope","analysis")
+    let case_id := clean_text(data,"case_id",64,false)
+    let subject := clean_text(data,"subject",64,false)
+    if kind != "analyze" && kind != "enroll" { throw("Input: Unknown operation") }
+    if scope != "analysis" && scope != "case" && scope != "registry" { throw("Input: Unknown scope") }
+    if scope == "case" && case_id == "" { throw("Input: Select an open case") }
+    if scope == "registry" && case_id != "" { throw("Input: Use case scope for case-linked comparison") }
+    if scope != "analysis" && val(data,"authorized",false) != true { throw("Input: Confirm authorized comparison") }
+    let started := performance_now()
+    let db := connection(cfg)
+    try {
+        start_job(db,cfg,data,id,kind,scope,case_id,subject)
+        let vision := safe_worker(cfg,"analyze",{"image":image,"face":val(data,"face",null),"max_bytes":cfg["max_bytes"],
+            "thumbnail_size":cfg["thumbnail_size"],"thumbnail_quality":cfg["thumbnail_quality"]})
+        mut completed := {}
+        try {
+            completed = finish(db,cfg,data,id,kind,scope,case_id,subject,vision,started)
+        } except err {
+            mark_failure(db,cfg,id,"Job could not be recorded. Check scope and diagnostics.")
+            completed = {"id":id,"status":"failed","error":"Job could not be recorded. Check scope and diagnostics."}
+        }
+        mut response := operation(db,cfg,id)
+        if completed["status"] != "cancelled" {
+            for key in ["width","height","preview_width","preview_height","preview","aligned","faces","selected","warnings","quality"] {
+                if has_key(vision,key) { response[key] = vision[key] }
+            }
+        }
+        db_close(db)
+        return response
+    } except err {
+        db_close(db)
+        throw(err)
+    }
+}
+
+export func cancel_job(db,cfg,id) {
+    if len(db_query(db,"SELECT id FROM jobs WHERE id=? AND status='running'",[id])) == 0 { throw("Input: No active operation with this ID") }
+    let receipt := record(db,cfg,"operation_cancelled",id,"discarded")
+    db_execute(db,"UPDATE jobs SET status='cancelling',finished=?,receipt=? WHERE id=?",[now(),receipt,id])
+    event(db,id,"operation_cancelled")
+    return {"status":"cancelling"}
+}
+
+export func operation(db,cfg,id) {
+    let jobs := db_query(db,"SELECT * FROM jobs WHERE id=?",[id])
+    if len(jobs) == 0 { throw("Input: Operation unavailable") }
+    mut item := jobs[0]
+    if item["summary"] != null { item["summary"] = unseal(cfg,"job",id,item["summary"]) }
+    mut result := []
+    let rows := db_query(db,"SELECT c.ref_id,c.score,c.decision,r.thumbnail,r.quality,s.id AS subject_id,s.profile FROM candidates c JOIN refs r ON r.id=c.ref_id JOIN subjects s ON s.id=r.subject_id WHERE c.job_id=? AND s.status='active' AND s.expires>? ORDER BY score DESC",
+        [id,now()])
+    for row in rows {
+        let ref := row["ref_id"]
+        let subject := row["subject_id"]
+        let profile := unseal(cfg,"subject",subject,row["profile"])
+        result = push(result,{"ref":ref,"subject":subject,"name":profile["name"],"score":row["score"],
+            "decision":row["decision"],"thumbnail":unseal(cfg,"thumbnail",ref,row["thumbnail"]),
+            "quality":unseal(cfg,"quality",ref,row["quality"])})
+    }
+    item["candidates"] = result
+    item["events"] = db_query(db,"SELECT time,kind FROM events WHERE job_id=? ORDER BY seq",[id])
+    return item
+}
+
+export func review(db,cfg,data) {
+    let id := val(data,"id","")
+    let ref := val(data,"ref","")
+    let decision := val(data,"decision","")
+    if decision != "confirmed" && decision != "rejected" && decision != "inconclusive" { throw("Input: Invalid decision") }
+    let item := operation(db,cfg,id)
+    mut eligible := false
+    for candidate in item["candidates"] {
+        if candidate["ref"] == ref {
+            eligible = decision != "confirmed" || (item["status"] == "candidate" && item["candidates"][0]["ref"] == ref)
+        }
+    }
+    if !eligible { throw("Input: Candidate is unavailable or requires an inconclusive decision") }
+    db_execute(db,"UPDATE candidates SET decision=? WHERE job_id=? AND ref_id=?",[decision,id,ref])
+    let receipt := record(db,cfg,"manual_review",id,decision)
+    event(db,id,"review_completed")
+    event(db,id,"receipt_generated")
+    return {"receipt":receipt,"decision":decision}
+}
+
+export func history(db,data) {
+    let kind := clean_text(data,"kind",24,false)
+    let state := clean_text(data,"status",24,false)
+    let case_id := clean_text(data,"case_id",64,false)
+    let after := val(data,"after",0)
+    let before := val(data,"before",4102444800)
+    let offset := val(data,"offset",0)
+    if type_of(offset) != "int" || offset < 0 { throw("Input: Invalid offset") }
+    return db_query(db,"SELECT id,kind,status,created,finished,milliseconds,receipt,case_id,scope,error FROM jobs WHERE (?='' OR kind=?) AND (?='' OR status=?) AND (?='' OR case_id=?) AND created>=? AND created<=? ORDER BY created DESC LIMIT 50 OFFSET ?",
+        [kind,kind,state,state,case_id,case_id,after,before,offset])
+}

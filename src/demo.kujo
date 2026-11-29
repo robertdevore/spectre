@@ -1,0 +1,67 @@
+from src.store import connection, begin_write, record
+from src.registry import add_subject, subject_status
+from src.cases import case_save, case_link
+from src.operations import run_job
+
+export func fixtures(cfg,name) {
+    if !cfg["demo"] { throw("Input: Switch to the isolated demo instance") }
+    let allowed := ["rook","vale","ash","stone","probe","soft","empty","group","alternate","failure"]
+    if !contains(allowed,name) { throw("Input: Unknown demo fixture") }
+    return encode_base64(read_binary_file_beneath("fixtures",name+".webp",200000))
+}
+
+export func setup_demo(cfg) {
+    if !cfg["demo"] { throw("Input: Switch to the isolated demo instance") }
+    let db := connection(cfg)
+    begin_write(db)
+    let busy := db_query(db,"SELECT id FROM jobs WHERE status IN ('running','cancelling') LIMIT 1",[])
+    if len(busy) > 0 {
+        db_rollback(db)
+        db_close(db)
+        throw("Input: Wait for the active operation before resetting demo data")
+    }
+    try {
+        for table in ["jobs","cases","subjects","events","receipts"] {
+            db_execute(db,"DELETE FROM "+table,[])
+        }
+        let demo_case := case_save(db,cfg,{"title":"Synthetic reference validation","description":"Controlled fixture trials for the local SPECTRE workstation."})
+        let ambiguous := case_save(db,cfg,{"title":"Ambiguous synthetic comparison","description":"Two altered views of the same synthetic face enrolled under distinct mock dossiers."})
+        let revoked := case_save(db,cfg,{"title":"Revoked synthetic enrollment","description":"The sole enrolled reference is erased by consent revocation."})
+        mut subjects := []
+        for entry in [
+            {"file":"rook","name":"Adrian Rook","alias":"ROOK"},
+            {"file":"vale","name":"Mara Vale","alias":"VALE"},
+            {"file":"stone","name":"Elias Stone","alias":"STONE"},
+            {"file":"alternate","name":"Rook alternate","alias":"ROOK ALT"}
+        ] {
+            let subject := add_subject(db,cfg,{"name":entry["name"],"alias":entry["alias"],"consent":true,
+                "consent_record":"Synthetic SPECTRE fixture. No real participant.","scope":"comparison_export","days":3650})
+            if entry["file"] == "rook" || entry["file"] == "vale" {
+                case_link(db,cfg,{"id":demo_case["id"],"subject":subject["id"]})
+            }
+            if entry["file"] == "rook" || entry["file"] == "alternate" {
+                case_link(db,cfg,{"id":ambiguous["id"],"subject":subject["id"]})
+            }
+            if entry["file"] == "stone" {
+                case_link(db,cfg,{"id":revoked["id"],"subject":subject["id"]})
+            }
+            subjects = push(subjects,{"id":subject["id"],"file":entry["file"]})
+        }
+        db_commit(db)
+        for entry in subjects {
+            let result := run_job(cfg,{"id":uuid_v4(),"kind":"enroll","image":fixtures(cfg,entry["file"]),"subject":entry["id"]})
+            if result["status"] != "enrolled" { throw("Input: Demo setup requires verified local models") }
+            if entry["file"] == "stone" {
+                begin_write(db)
+                subject_status(db,cfg,{"id":entry["id"],"status":"revoked"})
+                db_commit(db)
+            }
+        }
+        db_close(db)
+        return {"status":"loaded","case":demo_case["id"]}
+    } except err {
+        try { db_rollback(db) } except ignored {}
+        db_close(db)
+        throw(err)
+    }
+}

@@ -1,0 +1,26 @@
+export func native_call(cfg, action, payload) {
+    mut command := [cfg["python"],"-E","-s","native/vision.py",action]
+    if action == "system" { command = push(command, cfg["state"]) }
+    let result := spawn_process(command, {
+        "stdin":to_json(payload), "timeout_ms":20000, "max_output_bytes":1572864,
+        "inherit_env":false,"env":{"PATH":"/usr/bin:/bin","TMPDIR":cfg["state"],"OPENBLAS_NUM_THREADS":"1"}
+    })
+    if !result.success || result.stdout_truncated {
+        return {"error":"The local worker was interrupted or exceeded its output limit.","worker_failed":true}
+    }
+    return parse_json(result.stdout)
+}
+
+export func safe_worker(cfg, action, payload) {
+    try {
+        return native_call(cfg, action, payload)
+    } except err {
+        return {"error":"The local worker failed. Run diagnostics to check model integrity.","worker_failed":true}
+    }
+}
+
+export func vector_score(a, b) {
+    mut sum := 0.0
+    for i in range(0,128) { sum += a[i] * b[i] }
+    return max(-1.0,min(1.0,sum))
+}

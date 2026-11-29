@@ -1,0 +1,110 @@
+from src.store import val, seal, unseal, record, verify_receipts
+from src.registry import clean_text
+from src.cases import case_detail
+from src.worker import safe_worker
+
+func key_for(cfg,data,salt) {
+    let key := safe_worker(cfg,"package_key",{"phrase":val(data,"phrase",""),"salt":salt})
+    if has_key(key,"error") { throw("Input: " + key["error"]) }
+    return key["key"]
+}
+
+func protect(cfg,data,kind,body) {
+    let salt := reveal(secure_random_token(24))
+    let key := key_for(cfg,data,salt)
+    let ciphertext := aes_encrypt(to_json({"schema":1,"kind":kind,"data":body}),key)
+    return {"format":"spectre-package-v1","salt":salt,"ciphertext":ciphertext}
+}
+
+export func export_subject(db,cfg,data) {
+    let id := clean_text(data,"id",64,true)
+    let rows := db_query(db,"SELECT * FROM subjects WHERE id=? AND scope='comparison_export' AND status='active' AND expires>?",[id,now()])
+    if len(rows) == 0 { throw("Input: Active consent permitting export is required") }
+    let subject := rows[0]
+    mut references := []
+    let refs := db_query(db,"SELECT * FROM refs WHERE subject_id=? LIMIT 101",[id])
+    if len(refs) > 100 { throw("Input: Export exceeds 100 references") }
+    for ref in refs {
+        let key := ref["id"]
+        mut digest := null
+        if ref["source_digest"] != null { digest = unseal(cfg,"digest",key,ref["source_digest"]) }
+        references = push(references,{"model":ref["model"],"vector":unseal(cfg,"embedding",key,ref["embedding"]),
+            "thumbnail":unseal(cfg,"thumbnail",key,ref["thumbnail"]),"quality":unseal(cfg,"quality",key,ref["quality"]),
+            "created":ref["created"],"bytes":ref["bytes"],"export_id":ref["fingerprint"],"source_digest":digest})
+    }
+    let body := {"profile":unseal(cfg,"subject",id,subject["profile"]),"expires":subject["expires"],
+        "created":subject["created"],"references":references}
+    let package := protect(cfg,data,"registry",body)
+    record(db,cfg,"registry_export",null,"authorized")
+    return package
+}
+
+func validate_reference(cfg,ref,model) {
+    if val(ref,"model","") != model || !is_array(val(ref,"vector",null)) || len(ref["vector"]) != 128 {
+        throw("Input: Model version or biometric representation is incompatible")
+    }
+    mut norm := 0.0
+    for v in ref["vector"] {
+        if (!is_int(v) && !is_float(v)) || v > 1 || v < -1 { throw("Input: Invalid biometric representation") }
+        norm += v*v
+    }
+    if norm < 0.99 || norm > 1.01 { throw("Input: Invalid embedding normalization") }
+    let encoded := clean_text(ref,"thumbnail",65536,true)
+    let checked := safe_worker(cfg,"thumbnail",{"image":encoded,"quality":val(ref,"quality",{})})
+    if has_key(checked,"error") { throw("Input: Invalid imported thumbnail or quality") }
+    return checked
+}
+
+export func import_subject(db,cfg,data,model) {
+    if val(data,"authorized",false) != true { throw("Input: Confirm permission to import this consent record") }
+    let file := val(data,"package",{})
+    if val(file,"format","") != "spectre-package-v1" { throw("Input: Unknown package format") }
+    let key := key_for(cfg,data,val(file,"salt",""))
+    mut package := {}
+    try {
+        package = parse_json(aes_decrypt(clean_text(file,"ciphertext",5000000,true),key))
+        if val(package,"schema",0) != 1 || val(package,"kind","") != "registry" { throw("Invalid package") }
+    } except err {
+        throw("Input: Could not authenticate the registry package")
+    }
+    let item := package["data"]
+    let expires := val(item,"expires",0)
+    if (!is_float(expires) && !is_int(expires)) || expires <= now() || expires > now()+3650*86400 {
+        throw("Input: Imported consent is expired or exceeds the retention limit")
+    }
+    let profile := item["profile"]
+    let normalized := {"name":clean_text(profile,"name",120,false),"alias":clean_text(profile,"alias",80,false),
+        "consent_record":clean_text(profile,"consent_record",500,true),"notes":clean_text(profile,"notes",2000,false)}
+    let references := val(item,"references",null)
+    if !is_array(references) || len(references) > 100 { throw("Input: Invalid reference count") }
+    let id := uuid_v4()
+    db_execute(db,"INSERT INTO subjects VALUES(?,?,?,?,?,?,?)",
+        [id,seal(cfg,"subject",id,normalized),now(),now(),expires,"comparison","active"])
+    for ref in references {
+        let safe := validate_reference(cfg,ref,model)
+        mut fingerprint := hmac_sha256(cfg["key"],"import|" + clean_text(ref,"export_id",64,true))
+        let digest := val(ref,"source_digest",null)
+        if digest != null {
+            if !is_string(digest) || !regex_match(digest,"^[0-9a-f]{64}$") { throw("Input: Invalid reference digest") }
+            fingerprint = hmac_sha256(cfg["key"],"dedup|" + digest)
+        }
+        if len(db_query(db,"SELECT id FROM refs WHERE fingerprint=?",[fingerprint])) > 0 { throw("Input: Duplicate imported reference") }
+        let rid := uuid_v4()
+        mut stored_digest := null
+        if digest != null { stored_digest = seal(cfg,"digest",rid,digest) }
+        db_execute(db,"INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?)",[rid,id,model,fingerprint,
+            seal(cfg,"embedding",rid,ref["vector"]),seal(cfg,"thumbnail",rid,safe["image"]),
+            safe["bytes"],seal(cfg,"quality",rid,safe["quality"]),null,now(),stored_digest])
+    }
+    record(db,cfg,"registry_import",null,"authorized_comparison_only")
+    return {"id":id,"count":len(references)}
+}
+
+export func export_case(db,cfg,data) {
+    let id := clean_text(data,"id",64,true)
+    let item := case_detail(db,cfg,id)
+    let summary := {"id":id,"created":item["created"],"status":item["status"],"timeline":item["timeline"]}
+    let package := protect(cfg,data,"case-operations",summary)
+    record(db,cfg,"case_export",null,"operational_metadata_only")
+    return package
+}

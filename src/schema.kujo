@@ -1,0 +1,37 @@
+export func initial_schema(db) {
+    let statements := [
+        "CREATE TABLE subjects (id TEXT PRIMARY KEY, profile TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, expires REAL NOT NULL, scope TEXT NOT NULL CHECK(scope IN ('comparison','comparison_export')), status TEXT NOT NULL CHECK(status IN ('active','inactive','revoked')))",
+        "CREATE INDEX subjects_expiration ON subjects(expires)",
+        "CREATE TABLE cases (id TEXT PRIMARY KEY, detail TEXT NOT NULL, created REAL NOT NULL, updated REAL NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','closed')))",
+        "CREATE TABLE case_subjects (case_id TEXT REFERENCES cases(id) ON DELETE CASCADE, subject_id TEXT REFERENCES subjects(id) ON DELETE CASCADE, PRIMARY KEY(case_id, subject_id))",
+        "CREATE TABLE refs (id TEXT PRIMARY KEY, subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE, model TEXT NOT NULL, fingerprint TEXT NOT NULL, embedding TEXT NOT NULL, thumbnail TEXT NOT NULL, bytes INTEGER NOT NULL, quality TEXT NOT NULL, original TEXT, created REAL NOT NULL, UNIQUE(fingerprint))",
+        "CREATE INDEX refs_subject ON refs(subject_id)",
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, case_id TEXT REFERENCES cases(id), scope TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, finished REAL, milliseconds REAL, model TEXT NOT NULL, config_version INTEGER NOT NULL, receipt TEXT, error TEXT, evaluated INTEGER, summary TEXT)",
+        "CREATE INDEX jobs_case ON jobs(case_id, created DESC)",
+        "CREATE INDEX jobs_status ON jobs(status, created DESC)",
+        "CREATE TABLE candidates (job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE, ref_id TEXT REFERENCES refs(id) ON DELETE CASCADE, score REAL NOT NULL, decision TEXT, PRIMARY KEY(job_id,ref_id))",
+        "CREATE INDEX candidates_ref ON candidates(ref_id)",
+        "CREATE TABLE receipts (seq INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, payload TEXT NOT NULL, mac TEXT NOT NULL)",
+        "CREATE TABLE events (seq INTEGER PRIMARY KEY, time REAL NOT NULL, job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE, kind TEXT NOT NULL)",
+        "CREATE TABLE settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    ]
+    for statement in statements {
+        db_execute(db, statement, [])
+    }
+    db_execute(db, "PRAGMA user_version=1", [])
+}
+
+export func second_schema(db) {
+    db_execute(db,"CREATE TABLE job_subjects (job_id TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE)",[])
+    db_execute(db,"CREATE INDEX job_subjects_lookup ON job_subjects(subject_id)",[])
+    db_execute(db,"ALTER TABLE jobs ADD COLUMN config_fingerprint TEXT",[])
+    db_execute(db,"PRAGMA user_version=2",[])
+}
+
+export func third_schema(db) {
+    db_execute(db,"ALTER TABLE refs ADD COLUMN source_digest TEXT",[])
+    db_execute(db,"CREATE TABLE artifacts (id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id) ON DELETE CASCADE, contents TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL)",[])
+    db_execute(db,"CREATE INDEX artifacts_case ON artifacts(case_id,created DESC)",[])
+    db_execute(db,"CREATE INDEX artifacts_expire ON artifacts(expires)",[])
+    db_execute(db,"PRAGMA user_version=3",[])
+}

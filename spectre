@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)"
+if [ "${1:-}" = install ]; then
+    "${SPECTRE_INSTALL_PYTHON:-python3.11}" -m venv .venv
+    .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-intel-macos.lock
+    .venv/bin/python native/models.py install
+    exit
+fi
+if [ ! -x .venv/bin/python ]; then
+    printf '%s\n' 'Run ./spectre install first.' >&2
+    exit 1
+fi
+exec .venv/bin/python -E -s native/operator.py "$@"

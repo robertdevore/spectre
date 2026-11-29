@@ -1,0 +1,83 @@
+from src.store import val, migrate, connection, verify_receipts, expire, begin_write, record
+from src.api import serve_api, request_allowed, security_headers
+from src.demo import setup_demo
+
+func cfg_get() {
+    let state := env("SPECTRE_STATE")
+    let key := trim(read_file(state+"/store.key"))
+    let token := trim(read_file(state+"/access.key"))
+    if len(key) != 64 || len(token) != 64 { throw("Missing or malformed operator secrets") }
+    let audit := hmac_sha256(key,"receipt-key-v1")
+    let config := parse_json(read_file(state+"/config.json"))
+    let port := to_int(env("SPECTRE_PORT"))
+    let size := val(config,"thumbnail_size",128)
+    let quality := val(config,"thumbnail_quality",75)
+    let max_bytes := val(config,"max_bytes",5242880)
+    let shortlist := val(config,"shortlist_threshold",0.39)
+    let review := val(config,"review_threshold",0.55)
+    let margin := val(config,"ambiguity_margin",0.08)
+    if !contains([96,128,160,224],size) || !is_int(quality) || quality<10 || quality>95 {
+        throw("Invalid thumbnail size or quality")
+    }
+    if !is_int(max_bytes) || max_bytes<1024 || max_bytes>5242880 ||
+        shortlist<0 || review<=shortlist || review>1 || margin<=0 || margin>1 { throw("Invalid configured bounds") }
+    let mode := env("SPECTRE_MODE")
+    return {"state":state,"token":token,"host":"127.0.0.1:"+to_string(port),"port":port,"key":key,
+        "audit_key":audit,"token_mac":hmac_sha256(audit,token),"python":env("SPECTRE_PYTHON"),
+        "runtime":env("SPECTRE_KUJO_VERSION"),"mode":mode,"demo":mode=="demo","max_bytes":max_bytes,
+        "thumbnail_size":size,"thumbnail_quality":quality,"shortlist_threshold":shortlist,
+        "review_threshold":review,"ambiguity_margin":margin,
+        "retain_original":val(config,"retain_original",false)==true,"fingerprint":sha256(read_file(state+"/config.json"))}
+}
+
+func static(cfg,request,path,mime) {
+    if !request_allowed(cfg,request) { return http_response(403,"Loopback origin required") }
+    mut headers := security_headers()
+    headers["Content-Type"] = mime
+    return set_headers(http_response(200,read_file(path)),headers)
+}
+
+let cfg := cfg_get()
+let command := env("SPECTRE_COMMAND")
+if command == "backup" || command == "prune" {
+    let db := connection(cfg)
+    begin_write(db)
+    expire(db,cfg)
+    if command == "backup" { record(db,cfg,"backup_created",null,"snapshot_requested") }
+    db_commit(db)
+    if command == "backup" {
+        let path := cfg["state"]+"/backup-"+uuid_v4()+".sqlite"
+        db_execute(db,"VACUUM INTO ?",[path])
+        print(path)
+    }
+    db_close(db)
+    exit(0)
+}
+migrate(cfg)
+if command == "seed" {
+    print(to_json(setup_demo(cfg)))
+    exit(0)
+}
+let runtime_executable := env("SPECTRE_KUJO")
+spawn {
+    loop {
+        sleep(60000)
+        try {
+            spawn_process([runtime_executable,"run","server.kujo"],{
+                "env":{"SPECTRE_COMMAND":"prune"},"timeout_ms":10000,"max_output_bytes":4096
+            })
+        } except err {}
+    }
+}
+let instance := env("SPECTRE_INSTANCE")
+mut server := http_listen("127.0.0.1",cfg["port"])
+server = server.route("GET","/",func(req) { return static(cfg,req,"web/index.html","text/html; charset=utf-8") })
+server = server.route("GET","/app.js",func(req) { return static(cfg,req,"web/app.js","text/javascript; charset=utf-8") })
+server = server.route("GET","/style.css",func(req) { return static(cfg,req,"web/style.css","text/css; charset=utf-8") })
+server = server.route("GET","/mark.svg",func(req) { return static(cfg,req,"web/mark.svg","image/svg+xml") })
+server = server.route("GET","/health",func(req) {
+    if !request_allowed(cfg,req) { return http_response(403,"Loopback origin required") }
+    return json_response(200,{"service":"spectre","instance":instance})
+})
+server = server.route("POST","/api/v1",func(req) { return serve_api(cfg,req) })
+server.listen()

@@ -1,0 +1,141 @@
+from src.store import val, seal, unseal, record
+
+export func clean_text(data, key, cap, required) {
+    let value := val(data,key,"")
+    if !is_string(value) || len(value) > cap || (required && len(trim(value)) == 0) {
+        throw("Input: Invalid " + key)
+    }
+    return trim(value)
+}
+
+export func subject_payload(data) {
+    if val(data,"consent",false) != true { throw("Input: Explicit consent is required") }
+    let scope := val(data,"scope","comparison")
+    if scope != "comparison" && scope != "comparison_export" { throw("Input: Invalid consent scope") }
+    let days := val(data,"days",30)
+    if type_of(days) != "int" || days < 1 || days > 3650 { throw("Input: Retention must be 1–3650 days") }
+    let profile := {"name":clean_text(data,"name",120,false),"alias":clean_text(data,"alias",80,false),
+        "consent_record":clean_text(data,"consent_record",500,true),"notes":clean_text(data,"notes",2000,false)}
+    return {"profile":profile,"scope":scope,"expires":now()+days*86400}
+}
+
+export func add_subject(db, cfg, data) {
+    let subject := subject_payload(data)
+    let id := uuid_v4()
+    let time := now()
+    db_execute(db,"INSERT INTO subjects VALUES(?,?,?,?,?,?,?)",
+        [id,seal(cfg,"subject",id,subject["profile"]),time,time,subject["expires"],subject["scope"],"active"])
+    record(db,cfg,"consent_recorded",null,"created")
+    return {"id":id}
+}
+
+export func update_subject(db, cfg, data) {
+    let id := val(data,"id","")
+    let rows := db_query(db,"SELECT profile FROM subjects WHERE id=? AND expires>? AND status!='revoked'",[id,now()])
+    if len(rows) == 0 { throw("Input: Subject unavailable") }
+    mut profile := unseal(cfg,"subject",id,rows[0]["profile"])
+    profile["name"] = clean_text(data,"name",120,false)
+    profile["alias"] = clean_text(data,"alias",80,false)
+    profile["notes"] = clean_text(data,"notes",2000,false)
+    db_execute(db,"UPDATE subjects SET profile=?,updated=? WHERE id=?",[seal(cfg,"subject",id,profile),now(),id])
+    record(db,cfg,"subject_updated",null,"updated")
+    return {"id":id}
+}
+
+export func subject_status(db, cfg, data) {
+    let id := val(data,"id","")
+    let status := val(data,"status","")
+    let rows := db_query(db,"SELECT status FROM subjects WHERE id=? AND expires>?",[id,now()])
+    if len(rows) == 0 { throw("Input: Subject unavailable") }
+    if status == "deleted" {
+        db_execute(db,"DELETE FROM subjects WHERE id=?",[id])
+        record(db,cfg,"subject_deleted",null,"purged")
+    } else {
+        if rows[0]["status"] == "revoked" { throw("Input: Revoked consent requires new enrollment") }
+        if status != "active" && status != "inactive" && status != "revoked" { throw("Input: Invalid status") }
+        if status == "revoked" {
+            db_execute(db,"DELETE FROM refs WHERE subject_id=?",[id])
+            db_execute(db,"DELETE FROM case_subjects WHERE subject_id=?",[id])
+        }
+        db_execute(db,"UPDATE subjects SET status=?,updated=? WHERE id=?",[status,now(),id])
+        record(db,cfg,"subject_status",null,status)
+    }
+    return {"status":status}
+}
+
+export func save_reference(db, cfg, subject, model, vision, original) {
+    let rows := db_query(db,"SELECT id FROM subjects WHERE id=? AND status='active' AND expires>?",[subject,now()])
+    if len(rows) == 0 { throw("Input: An active subject with consent is required") }
+    let fingerprint := hmac_sha256(cfg["key"],"dedup|" + vision["digest"])
+    if len(db_query(db,"SELECT id FROM refs WHERE fingerprint=?",[fingerprint])) > 0 { throw("Input: Duplicate reference image") }
+    let id := uuid_v4()
+    let embed := seal(cfg,"embedding",id,vision["vector"])
+    let thumbnail := seal(cfg,"thumbnail",id,vision["aligned"])
+    let quality := seal(cfg,"quality",id,vision["quality"])
+    mut retained := null
+    if original != "" { retained = seal(cfg,"original",id,original) }
+    db_execute(db,"INSERT INTO refs VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        [id,subject,model,fingerprint,embed,thumbnail,vision["thumbnail_bytes"],quality,retained,now(),seal(cfg,"digest",id,vision["digest"])])
+    return id
+}
+
+export func registry(db,cfg,data) {
+    let needle := lower(clean_text(data,"search",120,false))
+    let status := clean_text(data,"status",16,false)
+    let offset := val(data,"offset",0)
+    if type_of(offset) != "int" || offset < 0 { throw("Input: Invalid offset") }
+    mut result := []
+    mut skipped := 0
+    if needle == "" && status == "" {
+        for row in db_query(db,"SELECT * FROM subjects WHERE expires>? ORDER BY created DESC LIMIT 50 OFFSET ?",[now(),offset]) {
+            result = push(result, subject_view(cfg,row))
+        }
+    } else {
+        for row in db_query(db,"SELECT * FROM subjects WHERE expires>? AND (?='' OR status=?) ORDER BY created DESC",[now(),status,status]) {
+            let item := subject_view(cfg,row)
+            if needle == "" || contains(lower(item["name"]+" "+item["alias"]+" "+item["id"]),needle) {
+                if skipped >= offset { result = push(result,item) }
+                skipped += 1
+                if len(result) == 50 { break }
+            }
+        }
+    }
+    return result
+}
+
+func subject_view(cfg, row) {
+    let id := row["id"]
+    let profile := unseal(cfg,"subject",id,row["profile"])
+    return {"id":id,"name":profile["name"],"alias":profile["alias"],"created":row["created"],
+        "updated":row["updated"],"expires":row["expires"],"status":row["status"],"scope":row["scope"]}
+}
+
+export func dossier(db,cfg,id) {
+    let rows := db_query(db,"SELECT * FROM subjects WHERE id=? AND expires>?",[id,now()])
+    if len(rows) == 0 { throw("Input: Subject unavailable") }
+    let row := rows[0]
+    mut subject := subject_view(cfg,row)
+    let profile := unseal(cfg,"subject",id,row["profile"])
+    subject["consent_record"] = profile["consent_record"]
+    subject["notes"] = profile["notes"]
+    mut refs := []
+    for ref in db_query(db,"SELECT id,thumbnail,quality,created,bytes,original IS NOT NULL AS retained FROM refs WHERE subject_id=? ORDER BY created DESC LIMIT 100",[id]) {
+        let key := ref["id"]
+        refs = push(refs,{"id":key,"created":ref["created"],"bytes":ref["bytes"],"retained":ref["retained"],
+            "thumbnail":unseal(cfg,"thumbnail",key,ref["thumbnail"]),"quality":unseal(cfg,"quality",key,ref["quality"])})
+    }
+    subject["references"] = refs
+    subject["history"] = db_query(db,"SELECT j.id,j.created,j.status,j.receipt FROM job_subjects js JOIN jobs j ON j.id=js.job_id WHERE js.subject_id=? ORDER BY j.created DESC LIMIT 100",[id])
+    subject["cases"] = db_query(db,"SELECT case_id FROM case_subjects WHERE subject_id=?",[id])
+    return subject
+}
+
+export func portraits(db,cfg) {
+    mut result := []
+    let rows := db_query(db,"SELECT r.id,r.thumbnail,s.id AS subject_id,s.profile FROM refs r JOIN subjects s ON s.id=r.subject_id WHERE s.status='active' AND s.expires>? ORDER BY r.created DESC LIMIT 18",[now()])
+    for ref in rows {
+        let profile := unseal(cfg,"subject",ref["subject_id"],ref["profile"])
+        result = push(result,{"id":ref["subject_id"],"name":profile["name"],"thumbnail":unseal(cfg,"thumbnail",ref["id"],ref["thumbnail"])})
+    }
+    return result
+}

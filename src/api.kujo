@@ -1,0 +1,131 @@
+from src.store import connection, begin_write, expire, record, verify_receipts, val
+from src.worker import safe_worker
+from src.operations import run_job, cancel_job, operation, review, history, model_contract
+from src.registry import add_subject, update_subject, subject_status, registry, dossier, portraits, clean_text
+from src.cases import cases, case_detail, case_save, case_link, artifact_add, artifact_get, artifact_delete
+from src.exchange import export_subject, import_subject, export_case
+from src.demo import setup_demo, fixtures
+
+func text_error(err) {
+    let message := err.message
+    if starts_with(message,"Input: ") { return substring(message,7,len(message)-7) }
+    return "The request could not be completed. Check the operation and system diagnostics."
+}
+
+func counts(db,cfg) {
+    let metrics := db_query(db,"SELECT COUNT(*) AS total, SUM(status='failed') AS failed, SUM(status IN ('running','cancelling')) AS active, AVG(milliseconds) AS average_ms, MAX(finished) AS last_completed FROM jobs",[])[0]
+    let registry_stats := db_query(db,"SELECT (SELECT count(*) FROM subjects WHERE expires>?) AS subjects, COUNT(*) AS reference_count, COALESCE(SUM(length(r.thumbnail)+length(r.embedding)+length(r.quality)+COALESCE(length(r.source_digest),0)+COALESCE(length(r.original),0)),0) AS encrypted_bytes, COALESCE(SUM(r.bytes),0) AS thumbnail_bytes FROM refs r JOIN subjects s ON s.id=r.subject_id WHERE s.expires>?",[now(),now()])[0]
+    return {"jobs":metrics,"registry":registry_stats,"db_bytes":file_size(cfg["state"]+"/spectre.sqlite"),
+        "integrity_checked":db_query(db,"SELECT value FROM settings WHERE name='integrity_time'",[]),
+        "mode":cfg["mode"],"version":"0.1.0","runtime":cfg["runtime"],"model":model_contract,
+        "max_bytes":cfg["max_bytes"],"retain_original":cfg["retain_original"],
+        "review_threshold":cfg["review_threshold"],"shortlist_threshold":cfg["shortlist_threshold"],"ambiguity_margin":cfg["ambiguity_margin"]}
+}
+
+func integrity(db,cfg) {
+    let result := db_query(db,"PRAGMA integrity_check",[])
+    let relations := db_query(db,"PRAGMA foreign_key_check",[])
+    let receipts := verify_receipts(db,cfg)
+    let valid := len(result)==1 && result[0]["integrity_check"]=="ok" && len(relations)==0 && receipts["valid"]
+    if valid {
+        db_execute(db,"INSERT OR REPLACE INTO settings VALUES ('integrity_time',?)",[to_string(now())])
+    }
+    return {"valid":valid,"ledger":receipts}
+}
+
+func route(db,cfg,action,data) {
+    if action == "state" { return counts(db,cfg) }
+    if action == "registry" { return registry(db,cfg,data) }
+    if action == "portraits" { return portraits(db,cfg) }
+    if action == "subject" { return dossier(db,cfg,clean_text(data,"id",64,true)) }
+    if action == "subject_create" { return add_subject(db,cfg,data) }
+    if action == "subject_update" { return update_subject(db,cfg,data) }
+    if action == "subject_status" { return subject_status(db,cfg,data) }
+    if action == "cases" { return cases(db,cfg) }
+    if action == "case" { return case_detail(db,cfg,clean_text(data,"id",64,true)) }
+    if action == "case_save" { return case_save(db,cfg,data) }
+    if action == "case_link" { return case_link(db,cfg,data) }
+    if action == "artifact_add" { return artifact_add(db,cfg,data) }
+    if action == "artifact_get" { return artifact_get(db,cfg,data) }
+    if action == "artifact_delete" { return artifact_delete(db,cfg,data) }
+    if action == "history" { return history(db,data) }
+    if action == "operation" { return operation(db,cfg,clean_text(data,"id",64,true)) }
+    if action == "review" { return review(db,cfg,data) }
+    if action == "cancel" { return cancel_job(db,cfg,clean_text(data,"id",64,true)) }
+    if action == "verify" { return integrity(db,cfg) }
+    if action == "receipts" {
+        let rows := db_query(db,"SELECT id,payload,mac FROM receipts WHERE (?='' OR json_extract(payload,'$.operation')=?) ORDER BY seq DESC LIMIT 100",[val(data,"id",""),val(data,"id","")])
+        return rows
+    }
+    if action == "export_subject" { return export_subject(db,cfg,data) }
+    if action == "import_subject" { return import_subject(db,cfg,data,model_contract) }
+    if action == "export_case" { return export_case(db,cfg,data) }
+    throw("Input: Unknown action")
+}
+
+func transactional(cfg,action,data) {
+    let db := connection(cfg)
+    try {
+        begin_write(db)
+        expire(db,cfg)
+        let result := route(db,cfg,action,data)
+        db_commit(db)
+        db_close(db)
+        return result
+    } except err {
+        try { db_rollback(db) } except ignored {}
+        db_close(db)
+        throw(err)
+    }
+}
+
+export func security_headers() {
+    return {
+        "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
+        "Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin"
+    }
+}
+
+func send(status,payload) {
+    return set_headers(json_response(status,payload),security_headers())
+}
+
+func single_header(req,name) {
+    let entries := val(req["header_values"],name,[])
+    if len(entries) != 1 { return "" }
+    return entries[0]
+}
+
+export func request_allowed(cfg,req) {
+    if req["peer_ip"] != "127.0.0.1" || single_header(req,"host") != cfg["host"] {
+        return false
+    }
+    let origins := val(req["header_values"],"origin",[])
+    return len(origins) == 0 || (len(origins) == 1 && origins[0] == "http://"+cfg["host"])
+}
+
+export func serve_api(cfg,req) {
+    if !request_allowed(cfg,req) { return send(403,{"error":"Loopback origin required"}) }
+    let header := single_header(req,"x-spectre-access")
+    if len(header) != len(cfg["token"]) || !hmac_sha256_verify(cfg["audit_key"],header,cfg["token_mac"]) {
+        return send(401,{"error":"Operator access code required"})
+    }
+    if !starts_with(single_header(req,"content-type"),"application/json") {
+        return send(415,{"error":"Use application/json"})
+    }
+    try {
+        let body := parse_json(req["body"])
+        let action := clean_text(body,"action",32,true)
+        let data := val(body,"data",{})
+        if action == "job" { return send(200,run_job(cfg,data)) }
+        if action == "demo_reset" { return send(200,setup_demo(cfg)) }
+        if action == "fixture" { return send(200,{"image":fixtures(cfg,clean_text(data,"name",20,true))}) }
+        if action == "diagnostics" {
+            return send(200,{"application":transactional(cfg,"state",{}),"system":safe_worker(cfg,"system",{})})
+        }
+        return send(200,transactional(cfg,action,data))
+    } except err {
+        return send(422,{"error":text_error(err)})
+    }
+}

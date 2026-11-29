@@ -30,3 +30,5 @@ The preview can also open in the HyperFrames desktop app. Run `../.venv/bin/pyth
 To capture fresh demo imagery, run `node tools/capture.cjs` from an installed SPECTRE checkout. Set `SPECTRE_PLAYWRIGHT` to a Playwright Core installation if the optional test module is elsewhere. Capture uses a separate temporary local demo registry.
 
 To try the application from a fresh install, follow the [demo quick start](../README.md#synthetic-demonstration).
+
+The [Case 014 recut](case-film/README.md) follows one continuous comparison at the original speed and uses a replacement orchestral-electronic score.

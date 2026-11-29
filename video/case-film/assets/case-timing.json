@@ -1,0 +1,31 @@
+{
+  "frames": 211,
+  "source_elapsed_seconds": 11.959,
+  "playback_rate": 1,
+  "marks_seconds": {
+    "first_scan": 1.133,
+    "two_faces": 1.965,
+    "selected_scan": 5.428,
+    "candidate": 6.774,
+    "confirmation": 9.991
+  },
+  "observations": [
+    {
+      "action": "job",
+      "status": "select_face",
+      "faces": 2
+    },
+    {
+      "action": "job",
+      "status": "candidate",
+      "faces": 2,
+      "candidate": "Adrian Rook",
+      "score": 0.970107423407592,
+      "selected": 0
+    },
+    {
+      "action": "review",
+      "decision": "confirmed"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<template>
+<style>#root{position:absolute;inset:0}</style>
+<div id="root" data-composition-id="close" data-width="1920" data-height="1080">
+  <div id="case-close" class="shot end" data-layout-allow-overlap>
+    <div class="field" data-layout-allow-overlap></div>
+    <div class="lockup" data-layout-allow-overlap>
+      <img src="assets/mark.svg" alt="">
+      <h2>SPECTRE</h2>
+      <p class="mono">LOCAL BIOMETRIC WORKSTATION</p>
+    </div>
+  </div>
+</div>
+<script>
+{
+  const tl = gsap.timeline({paused:true});
+  tl.fromTo("#case-close .field",{opacity:0,scale:1.04},{opacity:1,scale:1,duration:2.12,ease:"power2.out"},0);
+  tl.fromTo("#case-close img",{opacity:0,y:14},{opacity:1,y:0,duration:.48,ease:"power3.out"},.12);
+  tl.fromTo("#case-close h2",{opacity:0,y:23},{opacity:1,y:0,duration:.58,ease:"power3.out"},.33);
+  tl.fromTo("#case-close p",{opacity:0,y:12},{opacity:1,y:0,duration:.44,ease:"power2.out"},.93);
+  window.__timelines.close=tl;
+}
+</script>
+</template>

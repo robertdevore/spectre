@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>SPECTRE · Case 014</title>
+<link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="style.css">
+<script src="assets/gsap.min.js"></script><script>window.__timelines={};</script></head>
+<body><main id="case-film" class="film" data-composition-id="case-film" data-width="1920" data-height="1080" data-fps="30" data-duration="20.366667">
+<div id="open" class="clip" data-start="0" data-duration="3.6" data-track-index="1" data-track-kind="graphics" data-composition-id="open" data-composition-src="compositions/open.html" data-width="1920" data-height="1080"></div>
+<video id="recorded-case" class="clip live-plate" muted playsinline src="assets/live-case.mp4" data-start="3.6" data-duration="11.966667" data-track-index="2"></video>
+<div id="close" class="clip" data-start="15.566667" data-duration="4.8" data-track-index="1" data-track-kind="graphics" data-composition-id="close" data-composition-src="compositions/close.html" data-width="1920" data-height="1080"></div>
+<audio id="case-mix" class="clip" src="assets/mix.m4a" data-start="0" data-duration="20.366667" data-track-index="5" data-volume="1"></audio>
+</main><script>
+{
+    const edit=gsap.timeline({paused:true});
+    edit.fromTo("#recorded-case",{scale:1},{scale:1.33,duration:.58,ease:"sine.inOut"},4.513000);
+    edit.to("#recorded-case",{scale:1,duration:.66,ease:"sine.inOut"},6.745000);
+    window.__timelines["case-film"]=edit;
+}
+</script></body></html>

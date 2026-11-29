@@ -1,0 +1,11 @@
+1
+00:00:00,530 --> 00:00:04,013
+Case fourteen. Two faces in the frame. One lead.
+
+2
+00:00:05,655 --> 00:00:09,974
+Both faces are marked. We select the one on the left and search the case registry.
+
+3
+00:00:10,534 --> 00:00:13,645
+Adrian Rook. We compare the images and record the decision.

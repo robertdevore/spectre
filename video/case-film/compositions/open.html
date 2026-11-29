@@ -1,0 +1,26 @@
+<template>
+<style>#root{position:absolute;inset:0}</style>
+<div id="root" data-composition-id="open" data-width="1920" data-height="1080">
+  <div id="case-open" class="shot case" data-layout-allow-overlap>
+    <div class="header mono" data-layout-allow-overlap>
+      <span class="unit"><img src="assets/mark.svg" alt="">SPECTRE</span>
+      <span>CASE FILE</span>
+    </div>
+    <div class="rule"></div>
+    <div class="serial" data-layout-allow-overlap aria-hidden="true">014</div>
+    <div class="title" data-layout-allow-overlap><h1>Case 014</h1><p class="mono">REFERENCE LEAD  /  ADRIAN ROOK</p></div>
+    <div class="data mono">AUTHORIZED CASE REGISTRY</div>
+  </div>
+</div>
+<script>
+{
+  const tl = gsap.timeline({paused:true});
+  tl.fromTo("#case-open .serial",{x:56,opacity:.36},{x:0,opacity:1,duration:2.65,ease:"sine.out"},0);
+  tl.fromTo("#case-open .rule",{scaleX:0.03},{scaleX:1,duration:1.6,ease:"power3.out"},0.04);
+  tl.fromTo("#case-open .title h1",{opacity:.68,y:18},{opacity:1,y:0,duration:.61,ease:"power3.out"},0.05);
+  tl.fromTo("#case-open .title p",{opacity:0,y:21},{opacity:1,y:0,duration:.44,ease:"power2.out"},.69);
+  tl.fromTo("#case-open .data",{opacity:0,x:-12},{opacity:1,x:0,duration:.39,ease:"power2.out"},1.21);
+  window.__timelines.open=tl;
+}
+</script>
+</template>

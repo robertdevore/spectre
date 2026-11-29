@@ -1,4 +1,4 @@
-from src.schema import initial_schema, second_schema, third_schema
+from src.schema import initial_schema, second_schema, third_schema, begin_fourth_schema, finish_fourth_schema
 
 export func val(data, key, fallback) {
     if has_key(data, key) { return data[key] }
@@ -27,7 +27,17 @@ export func migrate(cfg) {
         if version == 0 { initial_schema(db) }
         if version < 2 { second_schema(db) }
         if version < 3 { third_schema(db) }
-        if version > 3 { throw("Unsupported database version") }
+        if version < 4 {
+            begin_fourth_schema(db)
+            let rows := db_query(db,"SELECT job_id,ref_id,score,decision FROM candidates_v3",[])
+            for row in rows {
+                let id := row["job_id"] + "|" + row["ref_id"]
+                let result := seal(cfg,"candidate",id,{"score":row["score"],"decision":row["decision"]})
+                db_execute(db,"INSERT INTO candidates VALUES(?,?,?)",[row["job_id"],row["ref_id"],result])
+            }
+            finish_fourth_schema(db)
+        }
+        if version > 4 { throw("Unsupported database version") }
         let interrupted := db_query(db, "SELECT id FROM jobs WHERE status IN ('running','cancelling')", [])
         for job in interrupted {
             db_execute(db, "UPDATE jobs SET status='failed', error='Server interrupted', finished=? WHERE id=?", [now(),job["id"]])
@@ -70,13 +80,19 @@ export func record(db, cfg, action, job, outcome) {
 export func verify_receipts(db, cfg) {
     mut previous := "genesis"
     mut checked := 0
-    for row in db_query(db, "SELECT payload,mac FROM receipts ORDER BY seq", []) {
-        let payload := parse_json(row["payload"])
-        if payload["previous"] != previous || !hmac_sha256_verify(cfg["audit_key"], row["payload"], row["mac"]) {
-            return {"valid":false,"verified":checked}
+    mut cursor := 0
+    loop {
+        let rows := db_query(db,"SELECT seq,payload,mac FROM receipts WHERE seq>? ORDER BY seq LIMIT 256",[cursor])
+        if len(rows) == 0 { break }
+        for row in rows {
+            let payload := parse_json(row["payload"])
+            if payload["previous"] != previous || !hmac_sha256_verify(cfg["audit_key"],row["payload"],row["mac"]) {
+                return {"valid":false,"verified":checked}
+            }
+            previous = row["mac"]
+            cursor = row["seq"]
+            checked += 1
         }
-        previous = row["mac"]
-        checked += 1
     }
     return {"valid":true,"verified":checked,"head":previous}
 }

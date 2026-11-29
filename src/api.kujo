@@ -121,6 +121,9 @@ export func serve_api(cfg,req) {
         if action == "job" { return send(200,run_job(cfg,data)) }
         if action == "demo_reset" { return send(200,setup_demo(cfg)) }
         if action == "fixture" { return send(200,{"image":fixtures(cfg,clean_text(data,"name",20,true))}) }
+        if action == "telemetry" {
+            return send(200,{"application":transactional(cfg,"state",{}),"system":safe_worker(cfg,"telemetry",{})})
+        }
         if action == "diagnostics" {
             return send(200,{"application":transactional(cfg,"state",{}),"system":safe_worker(cfg,"system",{})})
         }

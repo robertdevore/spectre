@@ -1,6 +1,6 @@
 export func native_call(cfg, action, payload) {
     mut command := [cfg["python"],"-E","-s","native/vision.py",action]
-    if action == "system" { command = push(command, cfg["state"]) }
+    if action == "system" || action == "telemetry" { command = push(command, cfg["state"]) }
     let result := spawn_process(command, {
         "stdin":to_json(payload), "timeout_ms":20000, "max_output_bytes":1572864,
         "inherit_env":false,"env":{"PATH":"/usr/bin:/bin","TMPDIR":cfg["state"],"OPENBLAS_NUM_THREADS":"1"}

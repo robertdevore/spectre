@@ -35,3 +35,14 @@ export func third_schema(db) {
     db_execute(db,"CREATE INDEX artifacts_expire ON artifacts(expires)",[])
     db_execute(db,"PRAGMA user_version=3",[])
 }
+
+export func begin_fourth_schema(db) {
+    db_execute(db,"ALTER TABLE candidates RENAME TO candidates_v3",[])
+    db_execute(db,"CREATE TABLE candidates (job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE, ref_id TEXT REFERENCES refs(id) ON DELETE CASCADE, result TEXT NOT NULL, PRIMARY KEY(job_id,ref_id))",[])
+    db_execute(db,"CREATE INDEX candidate_by_reference ON candidates(ref_id)",[])
+}
+
+export func finish_fourth_schema(db) {
+    db_execute(db,"DROP TABLE candidates_v3",[])
+    db_execute(db,"PRAGMA user_version=4",[])
+}

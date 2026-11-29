@@ -69,6 +69,7 @@ export func artifact_add(db,cfg,data) {
     let case_id := clean_text(data,"case_id",64,true)
     let name := clean_text(data,"name",120,true)
     let contents := clean_text(data,"contents",262144,true)
+    if byte_length(contents) > 262144 { throw("Input: Text artifact exceeds 256 KiB") }
     let days := val(data,"days",30)
     if val(data,"authorized",false) != true { throw("Input: Confirm authorization to retain this text artifact") }
     if !is_int(days) || days<1 || days>3650 { throw("Input: Retention must be 1–3650 days") }

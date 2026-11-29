@@ -60,7 +60,8 @@ func compare(db,cfg,id,case_id,vector) {
     }
     mut count := 0
     for row in ranked {
-        db_execute(db,"INSERT INTO candidates(job_id,ref_id,score) VALUES(?,?,?)",[id,row["ref"],row["score"]])
+        let result := seal(cfg,"candidate",id+"|"+row["ref"],{"score":row["score"],"decision":null})
+        db_execute(db,"INSERT INTO candidates VALUES(?,?,?)",[id,row["ref"],result])
         event(db,id,"candidate_returned")
         count += 1
         if count == 8 { break }
@@ -92,7 +93,7 @@ func finish(db,cfg,data,id,kind,scope,case_id,subject,vision,started) {
             summary = {"faces":len(vision["faces"]),"width":vision["width"],"height":vision["height"],
                 "bytes":vision["bytes"],"format":vision["format"],"decode_ms":vision["decode_ms"],
                 "detect_ms":vision["detect_ms"],"detector_load_ms":vision["detector_load_ms"],
-                "embed_ms":val(vision,"embed_ms",null),"embed_load_ms":val(vision,"embed_load_ms",null)}
+                "quality_ms":val(vision,"quality_ms",null),"embed_ms":val(vision,"embed_ms",null),"embed_load_ms":val(vision,"embed_load_ms",null)}
             if status == "ready" && kind == "enroll" {
                 mut original := ""
                 if val(data,"retain_original",false) == true && cfg["retain_original"] { original = data["image"] }
@@ -211,17 +212,22 @@ export func operation(db,cfg,id) {
     mut item := jobs[0]
     if item["summary"] != null { item["summary"] = unseal(cfg,"job",id,item["summary"]) }
     mut result := []
-    let rows := db_query(db,"SELECT c.ref_id,c.score,c.decision,r.thumbnail,r.quality,s.id AS subject_id,s.profile FROM candidates c JOIN refs r ON r.id=c.ref_id JOIN subjects s ON s.id=r.subject_id WHERE c.job_id=? AND s.status='active' AND s.expires>? ORDER BY score DESC",
+    let rows := db_query(db,"SELECT c.ref_id,c.result,r.thumbnail,r.quality,s.id AS subject_id,s.profile FROM candidates c JOIN refs r ON r.id=c.ref_id JOIN subjects s ON s.id=r.subject_id WHERE c.job_id=? AND s.status='active' AND s.expires>?",
         [id,now()])
     for row in rows {
         let ref := row["ref_id"]
         let subject := row["subject_id"]
         let profile := unseal(cfg,"subject",subject,row["profile"])
-        result = push(result,{"ref":ref,"subject":subject,"name":profile["name"],"score":row["score"],
-            "decision":row["decision"],"thumbnail":unseal(cfg,"thumbnail",ref,row["thumbnail"]),
+        let measurement := unseal(cfg,"candidate",id+"|"+ref,row["result"])
+        result = push(result,{"ref":ref,"subject":subject,"name":profile["name"],"score":measurement["score"],
+            "decision":measurement["decision"],"thumbnail":unseal(cfg,"thumbnail",ref,row["thumbnail"]),
             "quality":unseal(cfg,"quality",ref,row["quality"])})
     }
-    item["candidates"] = result
+    item["candidates"] = sort_by(result,func(a,b) {
+        if a["score"] > b["score"] { return -1 }
+        if a["score"] < b["score"] { return 1 }
+        return 0
+    })
     item["events"] = db_query(db,"SELECT time,kind FROM events WHERE job_id=? ORDER BY seq",[id])
     return item
 }
@@ -233,13 +239,16 @@ export func review(db,cfg,data) {
     if decision != "confirmed" && decision != "rejected" && decision != "inconclusive" { throw("Input: Invalid decision") }
     let item := operation(db,cfg,id)
     mut eligible := false
+    mut score := 0.0
     for candidate in item["candidates"] {
         if candidate["ref"] == ref {
+            score = candidate["score"]
             eligible = decision != "confirmed" || (item["status"] == "candidate" && item["candidates"][0]["ref"] == ref)
         }
     }
     if !eligible { throw("Input: Candidate is unavailable or requires an inconclusive decision") }
-    db_execute(db,"UPDATE candidates SET decision=? WHERE job_id=? AND ref_id=?",[decision,id,ref])
+    let result := seal(cfg,"candidate",id+"|"+ref,{"score":score,"decision":decision})
+    db_execute(db,"UPDATE candidates SET result=? WHERE job_id=? AND ref_id=?",[result,id,ref])
     let receipt := record(db,cfg,"manual_review",id,decision)
     event(db,id,"review_completed")
     event(db,id,"receipt_generated")

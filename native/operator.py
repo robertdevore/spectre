@@ -153,7 +153,7 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=("init","start","stop","status","access","open","models",
-                        "seed","reset","backup","prune","integrity","diagnostics","test","bench"))
+                        "seed","reset","backup","prune","integrity","diagnostics","test","bench","models-update"))
     parser.add_argument("--mode", choices=("live","demo"), default="live")
     parser.add_argument("--state-root", type=Path, default=ROOT / ".state")
     parser.add_argument("--port", type=int)
@@ -201,6 +201,13 @@ def main():
             return int(args.command == "integrity" and not value["valid"])
         else:
             command = "seed" if args.command == "reset" else args.command
+            if command == "models-update":
+                if process:
+                    raise ValueError("Stop this workstation before updating pinned models.")
+                subprocess.run([sys.executable,"native/models.py","install"],cwd=ROOT,check=True)
+                if not (state / "spectre.sqlite").is_file():
+                    return 0
+                command = "model-receipt"
             if command == "seed" and (args.mode != "demo" or process):
                 raise ValueError("Seed/reset requires a stopped demo instance.")
             if command in ("backup","prune") and not (state / "spectre.sqlite").is_file():

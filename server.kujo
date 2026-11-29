@@ -39,11 +39,17 @@ func static(cfg,request,path,mime) {
 
 let cfg := cfg_get()
 let command := env("SPECTRE_COMMAND")
-if command == "backup" || command == "prune" {
+if command == "backup" || command == "prune" || command == "model-receipt" {
     let db := connection(cfg)
     begin_write(db)
     expire(db,cfg)
     if command == "backup" { record(db,cfg,"backup_created",null,"snapshot_requested") }
+    if command == "model-receipt" {
+        record(db,cfg,"model_verification",null,sha256(read_file("models/manifest.json")))
+    }
+    if command == "prune" {
+        db_execute(db,"INSERT OR REPLACE INTO settings VALUES ('retention_checked',?)",[to_string(now())])
+    }
     db_commit(db)
     if command == "backup" {
         let path := cfg["state"]+"/backup-"+uuid_v4()+".sqlite"
@@ -63,10 +69,13 @@ spawn {
     loop {
         sleep(60000)
         try {
-            spawn_process([runtime_executable,"run","server.kujo"],{
+            let result := spawn_process([runtime_executable,"run","server.kujo"],{
                 "env":{"SPECTRE_COMMAND":"prune"},"timeout_ms":10000,"max_output_bytes":4096
             })
-        } except err {}
+            if !result.success { print("Scheduled retention sweep failed.") }
+        } except err {
+            print("Scheduled retention sweep failed.")
+        }
     }
 }
 let instance := env("SPECTRE_INSTANCE")

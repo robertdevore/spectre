@@ -127,6 +127,7 @@ def analyze(data):
     result.update(selected=index, quality=quality, warnings=alerts)
     if alerts:
         return result | {"status": "poor_quality"}
+    embed_started = time.perf_counter()
     if not verified(MODELS[1]):
         raise InputError("SFace model missing or invalid. Run the model verification command.")
     recognizer = cv2.FaceRecognizerSF.create(str(ROOT / "models" / MODELS[1]["file"]), "", 0, 0)
@@ -146,21 +147,24 @@ def analyze(data):
         status="ready", aligned=b64(thumbnail), thumbnail_bytes=len(thumbnail),
         vector=(vector / norm).round(7).tolist(),
         digest=hashlib.sha256(f"{width}x{height}|{index}|".encode() + image.tobytes()).hexdigest(),
-        embed_load_ms=round((loaded - detected) * 1000, 2),
+        quality_ms=round((embed_started - detected) * 1000, 2),
+        embed_load_ms=round((loaded - embed_started) * 1000, 2),
         embed_ms=round((finished - loaded) * 1000, 2),
     )
     return result
 
 
-def system(state_path):
+def system(state_path, check_models):
     import psutil
     memory = psutil.virtual_memory()
     disk = psutil.disk_usage(state_path)
-    return {
+    result = {
         "cpu_percent": psutil.cpu_percent(interval=0.15), "memory_used": memory.used,
         "memory_total": memory.total, "disk_free": disk.free, "disk_total": disk.total,
-        "models": [{**entry, "verified": verified(entry)} for entry in MODELS],
     }
+    if check_models:
+        result["models"] = [{**entry, "verified": verified(entry)} for entry in MODELS]
+    return result
 
 
 def package_key(data):
@@ -193,8 +197,8 @@ def verify_thumbnail(data):
 def main():
     try:
         action = sys.argv[1]
-        if action == "system":
-            result = system(sys.argv[2])
+        if action in ("system", "telemetry"):
+            result = system(sys.argv[2], action == "system")
         else:
             data = json.loads(sys.stdin.buffer.read(8 * 1024 * 1024 + 1))
             operations = {"analyze": analyze, "package_key": package_key, "thumbnail": verify_thumbnail}

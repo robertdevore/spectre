@@ -4,3 +4,4 @@ review/
 assets/*.wav
 .hyperframes/
 .waveform-cache/
+.thumbnails/

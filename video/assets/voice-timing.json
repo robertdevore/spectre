@@ -1,0 +1,58 @@
+[
+  {
+    "cue": 1,
+    "text": "Meet Spectre. It\u2019s a local workstation for face analysis and comparison. Let\u2019s walk through a case using synthetic portraits.",
+    "path": "assets/takes/01-590b8e0aa9593b.mp3",
+    "seconds": 7.6161,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 2,
+    "text": "Start with a photo. Spectre runs on your computer and marks the faces and landmarks it detects. If there\u2019s more than one face, you choose which one to analyze.",
+    "path": "assets/takes/02-ff4e005c94ca4f.mp3",
+    "seconds": 9.4737,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 3,
+    "text": "Choose an authorized case or registry. Only active references with current consent are eligible for comparison.",
+    "path": "assets/takes/03-7ad4df4b509fbe.mp3",
+    "seconds": 6.3158,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 4,
+    "text": "Open a candidate to see the two aligned faces and a similarity score. You make the review decision. Confirm, reject, or mark the result inconclusive.",
+    "path": "assets/takes/04-6c8e3cd4d5a9aa.mp3",
+    "seconds": 9.7059,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 5,
+    "text": "The case timeline shows which operations ran. Reopen a result and verify its receipt when you need to check what happened.",
+    "path": "assets/takes/05-5333ac84353cf1.mp3",
+    "seconds": 6.6873,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 6,
+    "text": "By default, Spectre discards probe images after processing. It encrypts stored references and removes them when consent is revoked.",
+    "path": "assets/takes/06-b38102078289cc.mp3",
+    "seconds": 8.127,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  },
+  {
+    "cue": 7,
+    "text": "SPECTRE. Run the synthetic demo and follow a comparison from the first photo to the review receipt.",
+    "path": "assets/takes/07-fa91e2aa704bac.mp3",
+    "seconds": 5.9443,
+    "voice": "Brian",
+    "model": "eleven_multilingual_v2"
+  }
+]

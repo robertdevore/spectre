@@ -55,3 +55,5 @@ Add `--mode demo`, `--state-root /absolute/private/path` or `--port 8742` as nee
 - [Dependencies and models](docs/dependencies.md)
 - [Ecosystem audit](docs/discovery.md)
 - [Implementation and release report](docs/release.md)
+
+The [product walkthrough project](video/README.md) includes the narration transcript and editable HyperFrames source.

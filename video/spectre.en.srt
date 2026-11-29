@@ -1,0 +1,80 @@
+1
+00:00:00,540 --> 00:00:01,345
+Meet Spectre.
+
+2
+00:00:01,345 --> 00:00:04,936
+It’s a local workstation for face analysis
+and comparison.
+
+3
+00:00:04,936 --> 00:00:08,156
+Let’s walk through a case using synthetic
+portraits.
+
+4
+00:00:10,140 --> 00:00:11,286
+Start with a photo.
+
+5
+00:00:11,286 --> 00:00:15,812
+Spectre runs on your computer and marks the
+faces and landmarks it detects.
+
+6
+00:00:15,812 --> 00:00:19,614
+If there’s more than one face, you choose
+which one to analyze.
+
+7
+00:00:20,940 --> 00:00:23,122
+Choose an authorized case or registry.
+
+8
+00:00:23,122 --> 00:00:27,256
+Only active references with current consent
+are eligible for comparison.
+
+9
+00:00:28,740 --> 00:00:33,296
+Open a candidate to see the two aligned
+faces and a similarity score.
+
+10
+00:00:33,296 --> 00:00:35,211
+You make the review decision.
+
+11
+00:00:35,211 --> 00:00:38,446
+Confirm, reject, or mark the result
+inconclusive.
+
+12
+00:00:39,540 --> 00:00:42,027
+The case timeline shows which operations
+ran.
+
+13
+00:00:42,027 --> 00:00:46,227
+Reopen a result and verify its receipt when
+you need to check what happened.
+
+14
+00:00:47,340 --> 00:00:51,028
+By default, Spectre discards probe images
+after processing.
+
+15
+00:00:51,028 --> 00:00:55,467
+It encrypts stored references and removes
+them when consent is revoked.
+
+16
+00:00:56,340 --> 00:00:56,825
+SPECTRE.
+
+17
+00:00:56,825 --> 00:01:02,284
+Run the synthetic demo and follow a
+comparison from the first photo to the
+review receipt.

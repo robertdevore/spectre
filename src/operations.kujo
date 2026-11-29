@@ -4,7 +4,7 @@ from src.worker import safe_worker, vector_score
 
 export let model_contract := "YuNet-2023mar / SFace-2021dec-f32"
 
-func start_job(db,cfg,data,id,kind,scope,case_id,subject) {
+func start_job(db,cfg,id,kind,scope,case_id,subject) {
     begin_write(db)
     try {
         expire(db,cfg)
@@ -159,7 +159,10 @@ func mark_failure(db,cfg,id,reason) {
 }
 
 export func run_job(cfg,data) {
-    let id := clean_text(data,"id",64,true)
+    let id := clean_text(data,"id",36,true)
+    if regex_match(id,"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$") == false {
+        throw("Input: Operation ID must be a lowercase UUID")
+    }
     let image := clean_text(data,"image",6990508,true)
     if len(image) > (cfg["max_bytes"]+2)*4/3 { throw("Input: Image exceeds configured size limit") }
     let kind := val(data,"kind","analyze")
@@ -174,7 +177,7 @@ export func run_job(cfg,data) {
     let started := performance_now()
     let db := connection(cfg)
     try {
-        start_job(db,cfg,data,id,kind,scope,case_id,subject)
+        start_job(db,cfg,id,kind,scope,case_id,subject)
         let vision := safe_worker(cfg,"analyze",{"image":image,"face":val(data,"face",null),"max_bytes":cfg["max_bytes"],
             "thumbnail_size":cfg["thumbnail_size"],"thumbnail_quality":cfg["thumbnail_quality"]})
         mut completed := {}

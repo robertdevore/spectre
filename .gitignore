@@ -7,3 +7,9 @@ __pycache__/
 .lens/
 .runledger/
 .eval/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+store.key
+access.key

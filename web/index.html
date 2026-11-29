@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPECTRE · Biometric workstation</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body data-presentation="operational">
+<header class="masthead">
+  <a class="wordmark" href="#operations"><img src="/mark.svg" alt=""><span>SPECTRE<small>BIOMETRIC WORKSTATION</small></span></a>
+  <div class="mast-actions"><span id="network" class="pill"><i></i> LOCKED</span><span id="demo-tag" class="pill amber" hidden>DEMO / SYNTHETIC</span>
+    <label class="presentation" for="presentation">Presentation</label><select id="presentation" aria-label="Presentation mode"><option value="instant">Instant</option><option selected value="operational">Operational</option><option value="cinematic">Cinematic</option></select>
+    <button id="fullscreen" class="ghost" type="button">Full screen</button><button id="lock" class="ghost" type="button" hidden>Lock</button>
+  </div>
+</header>
+<nav id="navigation" aria-label="Workstation">
+  <a href="#operations" aria-current="page">Operations</a><a href="#registry">Registry</a><a href="#cases">Cases</a><a href="#history">History</a><a href="#diagnostics">Diagnostics</a>
+</nav>
+<div id="notice" class="notice" role="status" hidden></div>
+<main>
+<section id="operations" class="view">
+  <div class="view-title"><div><h1>Operations center</h1><p>Local facial analysis and authorized comparison</p></div><span id="scope-title" class="pill">ANALYSIS ONLY</span></div>
+  <div id="demo-controls" class="demo-controls" hidden>
+    <label>Demo scenario<select id="scenario"><option value="probe">Successful comparison</option><option value="ash">No suitable candidate</option><option value="ambiguous">Multiple plausible candidates</option><option value="soft">Poor image quality</option><option value="empty">No face detected</option><option value="group">Multiple faces detected</option><option value="failure">Processing failure</option><option value="revoked">Revoked enrollment</option></select></label>
+    <button id="demo-run" class="primary" type="button">Run scenario</button><button type="button" id="demo-reset">Reset demo</button>
+  </div>
+  <div class="workspace">
+    <section class="panel intake">
+      <header><h2>Subject input</h2><span class="panel-label">INPUT</span></header>
+      <div class="panel-body stack">
+        <label id="drop" class="drop" for="upload"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Drop an image</strong><span>JPEG · PNG · WebP</span><small id="file-label">Select file</small></label>
+        <input id="upload" type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+        <dl id="input-meta" class="metrics"></dl>
+        <label>Case reference<select id="op-case"><option value="">No case selected</option></select></label>
+        <label>Search scope<select id="scope"><option value="analysis">Analysis only</option><option value="case">Selected case only</option><option value="registry">Authorized registry</option></select></label>
+        <label id="authorized-row" class="check" hidden><input id="authorized" type="checkbox">I have authorization for this comparison</label>
+        <label id="face-row" hidden>Select detected face<select id="face"></select></label>
+        <div class="actions"><button id="analyze" class="primary" type="button" disabled>Analyze image</button><button id="cancel" type="button" hidden>Cancel</button></div>
+      </div>
+    </section>
+    <section class="panel vision">
+      <header><h2>Facial analysis</h2><span id="analysis-state" class="panel-label">READY</span></header>
+      <div class="panel-body vision-body">
+        <div id="viewport" class="viewport"><div class="crosshair" aria-hidden="true"></div><p id="viewport-placeholder">Load an image to begin</p><div id="image-plane" hidden><img id="probe-image" alt="Input preview"><canvas id="landmarks" aria-label="Computed face bounds and landmarks"></canvas></div></div>
+        <div id="analysis-flags" class="flags" aria-live="polite"></div>
+        <div class="vision-controls"><label class="check"><input id="wire" type="checkbox" checked>Landmark geometry</label><span id="vision-info"></span></div>
+      </div>
+    </section>
+    <section class="panel review">
+      <header><h2>Candidate review</h2><span id="review-state" class="panel-label">PENDING</span></header>
+      <div class="panel-body stack">
+        <div class="compare-pair">
+          <div><div class="portrait-frame"><img id="aligned" alt="Aligned probe" hidden><span>＋</span></div><small>ALIGNED PROBE</small></div>
+          <div><div class="portrait-frame"><img id="reference" alt="Selected reference" hidden><span>＋</span></div><small>REFERENCE</small></div>
+        </div>
+        <div id="candidate-caption" class="muted">Candidates appear after an authorized comparison.</div>
+        <div id="candidate-list" class="stack"></div>
+        <div id="review-actions" class="review-actions" hidden><button type="button" data-review="confirmed">Confirm</button><button type="button" data-review="rejected">Reject</button><button type="button" data-review="inconclusive">Inconclusive</button></div>
+        <button id="open-subject" class="ghost" type="button" hidden>Open subject dossier ↗</button>
+      </div>
+    </section>
+    <section class="panel registry-strip">
+      <header><h2>Authorized registry</h2><span id="registry-size" class="panel-label">—</span></header>
+      <div class="panel-body"><div id="portraits" class="portraits"></div><p id="comparison-count" class="muted"></p></div>
+    </section>
+    <section class="panel event-panel">
+      <header><h2>Operational events</h2><span id="event-marker" class="panel-label">SESSION</span></header>
+      <ol id="events" class="events" aria-live="polite"><li class="muted">Events appear when processing begins.</li></ol>
+    </section>
+    <section class="panel telemetry">
+      <header><h2>System telemetry</h2><span class="panel-label">LOCAL</span></header>
+      <div class="panel-body"><dl id="quick-metrics" class="metrics"></dl></div>
+    </section>
+  </div>
+</section>
+
+<section id="registry" class="view" hidden>
+  <div class="view-title"><div><h1>Authorized registry</h1><p>Consent, retention and reference dossiers</p></div><button id="new-subject" class="primary" type="button">New subject</button></div>
+  <div class="subgrid">
+    <section class="panel"><header><h2>Subject records</h2></header><div class="panel-body stack">
+      <form id="registry-search" class="stack"><label>Search names, aliases or IDs<input name="search" type="search" maxlength="120"></label>
+      <div class="actions"><select name="status" aria-label="Subject status"><option value="">All statuses</option><option>active</option><option>inactive</option><option>revoked</option></select><button>Search</button></div></form>
+      <div id="subject-list" class="stack"></div><div id="registry-pages" class="actions"></div>
+    </div></section>
+    <section class="panel"><header><h2>Subject dossier</h2></header><div id="subject-detail" class="panel-body stack"><p class="muted">Select or create a subject record.</p></div></section>
+  </div>
+  <section class="panel lower"><header><h2>Import protected registry package</h2></header>
+    <form id="registry-import" class="panel-body inline-form"><label>Package<input type="file" name="file" accept=".json,application/json" required></label><label>Passphrase<input name="phrase" type="password" minlength="16" maxlength="256" required></label><label class="check"><input name="authorized" type="checkbox" required>I have authorization to import this consent record</label><button>Import</button></form>
+  </section>
+</section>
+
+<section id="cases" class="view" hidden>
+  <div class="view-title"><div><h1>Case management</h1><p>Case-scoped operations and evidence</p></div><button id="new-case" class="primary" type="button">New case</button></div>
+  <div class="subgrid">
+    <section class="panel"><header><h2>Cases</h2></header><div id="case-list" class="panel-body stack"></div></section>
+    <section class="panel"><header><h2>Case record</h2></header><div id="case-detail" class="panel-body stack"><p class="muted">Select or create a case.</p></div></section>
+  </div>
+</section>
+
+<section id="history" class="view" hidden>
+  <div class="view-title"><div><h1>Operational history</h1><p>Recorded outcomes, reviews and integrity receipts</p></div></div>
+  <section class="panel"><header><h2>Search operations</h2></header><div class="panel-body stack">
+    <form id="history-filter" class="inline-form">
+      <label>Operation<select name="kind"><option value="">All</option><option>analyze</option><option>enroll</option></select></label>
+      <label>Status<select name="status"><option value="">All</option><option>candidate</option><option>no_candidate</option><option>inconclusive</option><option>failed</option><option>cancelled</option><option>enrolled</option><option>ready</option><option>no_face</option><option>poor_quality</option><option>select_face</option></select></label>
+      <label>Case<select name="case_id"><option value="">All</option></select></label><label>From<input name="after" type="date"></label><label>Through<input name="before" type="date"></label><button>Filter</button>
+    </form>
+    <div id="history-list" class="stack"></div><div id="history-pages" class="actions"></div>
+  </div></section>
+</section>
+
+<section id="diagnostics" class="view" hidden>
+  <div class="view-title"><div><h1>System diagnostics</h1><p>Local service health and storage integrity</p></div><button id="refresh-diagnostics" type="button">Refresh</button></div>
+  <div class="subgrid">
+    <section class="panel"><header><h2>Runtime and storage</h2></header><div class="panel-body stack"><dl id="system-metrics" class="metrics"></dl><button id="verify" class="primary" type="button">Verify database and receipts</button><output id="integrity-result"></output></div></section>
+    <section class="panel"><header><h2>Model artifacts</h2></header><div id="model-list" class="panel-body stack"></div></section>
+  </div>
+</section>
+</main>
+<footer><span>SPECTRE / LOCAL PROCESSING</span><span id="model-footer">YU NET · SFACE</span></footer>
+
+<dialog id="access-dialog" aria-labelledby="access-title"><form id="access-form" class="stack">
+  <img src="/mark.svg" alt="" width="54" height="54"><h2 id="access-title">Unlock SPECTRE</h2>
+  <p class="muted">Retrieve your code with <code>./spectre access</code>. For the demo, add <code>--mode demo</code>.</p>
+  <label>Operator access code<input id="access-code" type="password" required minlength="64" maxlength="64" spellcheck="false" autocomplete="off"></label>
+  <button class="primary">Unlock workstation</button><output id="access-error" role="alert"></output>
+</form></dialog>
+<dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-head"><h2 id="detail-title"></h2><button id="close-detail" type="button" aria-label="Close">×</button></div><div id="dialog-content" class="stack"></div></dialog>
+</body>
+</html>

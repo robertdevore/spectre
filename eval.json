@@ -1,0 +1,48 @@
+{
+  "name": "spectre-acceptance",
+  "description": "CPU-only synthetic tests and local privacy boundaries.",
+  "version": "0.1.0",
+  "stop_on_failure": false,
+  "tests": [
+    {
+      "name": "Kujo server checks",
+      "check": "command_succeeds",
+      "params": {
+        "command": "kujo check server.kujo",
+        "timeout_ms": 20000
+      }
+    },
+    {
+      "name": "Pinned model artifacts verify locally",
+      "check": "command_succeeds",
+      "params": {
+        "command": "./spectre models",
+        "timeout_ms": 20000
+      }
+    },
+    {
+      "name": "Vision, consent, retention and failure recovery",
+      "check": "command_succeeds",
+      "params": {
+        "command": "./spectre test",
+        "timeout_ms": 125000
+      }
+    },
+    {
+      "name": "Workstation JavaScript parses",
+      "check": "command_succeeds",
+      "params": {
+        "command": "node --check web/app.js",
+        "timeout_ms": 20000
+      }
+    },
+    {
+      "name": "Measured release data identifies the host",
+      "check": "file_contains",
+      "params": {
+        "path": "docs/benchmark-intel.json",
+        "expected": "i7-9750H"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[package]
+name = "spectre"
+version = "0.1.0"
+description = "Local consent-scoped biometric workstation for Intel macOS."
+license = "LicenseRef-SPECTRE-Reserved"
+readme = "README.md"
+
+[kujo]
+minimum_version = "1.10.0"
+entry = "server.kujo"
+sources = ["src"]
+includes = ["README.md", "LICENSE", "VERSION", "CHANGELOG.md", "Makefile", "docs", "assets", "contracts", "examples", "web", "models", "native", "fixtures", "tests", "spectre", "eval.json", "requirements-intel-macos.lock"]
+excludes = [".git", ".state", ".venv", ".eval", ".lens", ".runledger", "models/*.onnx", "**/__pycache__"]
+
+[dependencies]

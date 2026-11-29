@@ -1,0 +1,6 @@
+SPECTRE project source, original identity and synthetic project fixtures are
+supplied to the project owner. All rights reserved. Any distribution license
+for the SPECTRE project is reserved for the project owner to determine.
+
+Third-party model artifacts and software remain under their upstream licenses.
+See docs/dependencies.md and the license files in models/.

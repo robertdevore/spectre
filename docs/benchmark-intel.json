@@ -1,0 +1,306 @@
+{
+  "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+  "dataset": "Four invented adult portraits and transformed copies from fixtures/. No independent captures.",
+  "fixture_cosine": {
+    "known_transformation": 0.9678068042856347,
+    "scope_size": 2
+  },
+  "fixture_seed_ms": 9082.9,
+  "host_cpu_percent_sampled": {
+    "maximum": 50.91,
+    "median": 35.62,
+    "minimum": 16.9,
+    "n": 6
+  },
+  "host_ram_bytes": 17179869184,
+  "idle_server_rss_bytes": 13307904,
+  "kujo": "kujo 1.10.0",
+  "launcher_to_authenticated_ready_ms": 886.65,
+  "peak_server_plus_worker_rss_bytes": 223358976,
+  "platform": "macOS-26.6.2-x86_64-i386-64bit",
+  "python": "3.11.16",
+  "registry_round_trip_ms": {
+    "maximum": 17.26,
+    "median": 11.97,
+    "minimum": 8.59,
+    "n": 12
+  },
+  "seed_reference_enrollments_per_min": 26.42,
+  "stages": {
+    "compare_ms": {
+      "maximum": 13.33,
+      "median": 5.45,
+      "minimum": 4.23,
+      "n": 6
+    },
+    "decode_ms": {
+      "maximum": 272.57,
+      "median": 249.83,
+      "minimum": 245.49,
+      "n": 6
+    },
+    "detect_ms": {
+      "maximum": 73.29,
+      "median": 58.09,
+      "minimum": 45.47,
+      "n": 6
+    },
+    "detector_load_ms": {
+      "maximum": 27.55,
+      "median": 22.27,
+      "minimum": 17.66,
+      "n": 6
+    },
+    "embed_load_ms": {
+      "maximum": 1308.09,
+      "median": 740.1,
+      "minimum": 602.98,
+      "n": 6
+    },
+    "embed_ms": {
+      "maximum": 291.52,
+      "median": 175.84,
+      "minimum": 140.88,
+      "n": 6
+    },
+    "job_end_to_end_ms": {
+      "maximum": 3139.08,
+      "median": 2417.12,
+      "minimum": 2074.61,
+      "n": 6
+    },
+    "quality_ms": {
+      "maximum": 7.33,
+      "median": 2.48,
+      "minimum": 1.3,
+      "n": 6
+    }
+  },
+  "storage": {
+    "encrypted_bytes": 20008,
+    "encrypted_bytes_per_reference_mean": 6669.33,
+    "projection_one_ref_per_record_bytes": {
+      "1000": 6669333,
+      "10000": 66693333,
+      "100000": 666933333,
+      "1000000": 6669333333
+    },
+    "reference_count": 3,
+    "subjects": 4,
+    "thumbnail_bytes": 4760
+  },
+  "thumbnail_candidates": [
+    {
+      "bytes": {
+        "maximum": 976,
+        "median": 876.0,
+        "minimum": 814,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 34.3,
+        "median": 33.91,
+        "minimum": 33.39,
+        "n": 6
+      },
+      "webp_quality": 55,
+      "width": 96
+    },
+    {
+      "bytes": {
+        "maximum": 1226,
+        "median": 1102.0,
+        "minimum": 1028,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 35.69,
+        "median": 35.3,
+        "minimum": 34.65,
+        "n": 6
+      },
+      "webp_quality": 75,
+      "width": 96
+    },
+    {
+      "bytes": {
+        "maximum": 2474,
+        "median": 2249.0,
+        "minimum": 2078,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 40.36,
+        "median": 40.0,
+        "minimum": 39.68,
+        "n": 6
+      },
+      "webp_quality": 90,
+      "width": 96
+    },
+    {
+      "bytes": {
+        "maximum": 1412,
+        "median": 1236.0,
+        "minimum": 1130,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 34.92,
+        "median": 34.68,
+        "minimum": 34.08,
+        "n": 6
+      },
+      "webp_quality": 55,
+      "width": 128
+    },
+    {
+      "bytes": {
+        "maximum": 1822,
+        "median": 1569.0,
+        "minimum": 1456,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 36.42,
+        "median": 36.05,
+        "minimum": 35.55,
+        "n": 6
+      },
+      "webp_quality": 75,
+      "width": 128
+    },
+    {
+      "bytes": {
+        "maximum": 3738,
+        "median": 3331.0,
+        "minimum": 3036,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 41.06,
+        "median": 40.69,
+        "minimum": 40.29,
+        "n": 6
+      },
+      "webp_quality": 90,
+      "width": 128
+    },
+    {
+      "bytes": {
+        "maximum": 1842,
+        "median": 1635.0,
+        "minimum": 1464,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 35.74,
+        "median": 35.5,
+        "minimum": 34.89,
+        "n": 6
+      },
+      "webp_quality": 55,
+      "width": 160
+    },
+    {
+      "bytes": {
+        "maximum": 2394,
+        "median": 2113.0,
+        "minimum": 1900,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 37.12,
+        "median": 36.91,
+        "minimum": 36.37,
+        "n": 6
+      },
+      "webp_quality": 75,
+      "width": 160
+    },
+    {
+      "bytes": {
+        "maximum": 4918,
+        "median": 4433.0,
+        "minimum": 3988,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 41.51,
+        "median": 41.36,
+        "minimum": 40.85,
+        "n": 6
+      },
+      "webp_quality": 90,
+      "width": 160
+    },
+    {
+      "bytes": {
+        "maximum": 2720,
+        "median": 2404.0,
+        "minimum": 2190,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 37.23,
+        "median": 36.85,
+        "minimum": 36.46,
+        "n": 6
+      },
+      "webp_quality": 55,
+      "width": 224
+    },
+    {
+      "bytes": {
+        "maximum": 3394,
+        "median": 3042.0,
+        "minimum": 2766,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 38.42,
+        "median": 38.18,
+        "minimum": 37.65,
+        "n": 6
+      },
+      "webp_quality": 75,
+      "width": 224
+    },
+    {
+      "bytes": {
+        "maximum": 7672,
+        "median": 6713.0,
+        "minimum": 6126,
+        "n": 6
+      },
+      "psnr_db_vs_same_size_source": {
+        "maximum": 43.3,
+        "median": 43.0,
+        "minimum": 42.8,
+        "n": 6
+      },
+      "webp_quality": 90,
+      "width": 224
+    }
+  ],
+  "verification_pairs": {
+    "different_above_review": 0,
+    "different_pairs": 12,
+    "genuine_below_review": 0,
+    "genuine_pairs": 3,
+    "interpretation": "Fixture regression only. Images of one fictional identity are transformed copies.",
+    "pairs_in_inconclusive_band": 3,
+    "review_threshold": 0.55,
+    "shortlist_threshold": 0.39
+  },
+  "versions": {
+    "opencv": "4.13.0",
+    "sqlite": "3.53.4"
+  },
+  "worker_cpu_seconds_sampled_lower_bound": {
+    "maximum": 2.28,
+    "median": 2.16,
+    "minimum": 2.07,
+    "n": 6
+  }
+}

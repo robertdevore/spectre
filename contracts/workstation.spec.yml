@@ -1,0 +1,21 @@
+name: "SPECTRE local biometric workstation"
+version: "0.1.0"
+goal: "Analyze locally submitted images and compare only against explicitly consented, eligible reference records."
+scope: "Kujo loopback API, native vision worker, SQLite registry, browser workstation and synthetic fixtures."
+acceptance_criteria:
+  - "Malformed images fail without a stored original or feature."
+  - "Detected bounds and five landmarks originate from YuNet inference."
+  - "A multiple-face image requires an explicitly selected face."
+  - "Case comparison uses only active, unexpired case members and requires operator authorization."
+  - "Revocation and deletion remove reference data and linked candidate results."
+  - "Evidence receipts authenticate the chain without storing image data."
+  - "The synthetic browser flow completes without external HTTP requests."
+  - "Benchmarks report measured host and fixture-specific results."
+relevant_systems:
+  - "Kujo HTTP, SQLite, crypto, process execution"
+  - "OpenCV DNN and Pillow"
+  - "Playwright Core, Kujo Lens, Eval, RunLedger and ShipCheck"
+tags:
+  - "offline"
+  - "sqlite"
+  - "consent"

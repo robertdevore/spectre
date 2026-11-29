@@ -1,6 +1,6 @@
 # SPECTRE
 
-<img src="web/mark.svg" width="60" alt=""> 
+<img src="web/mark.svg" width="60" alt="">
 
 A local biometric workstation for face analysis and comparison against an explicitly authorized registry. SPECTRE runs YuNet and SFace on the CPU, stores compact encrypted references, and records operator decisions and operation receipts. It has a separate synthetic demo.
 

@@ -19,7 +19,7 @@ Configuration fingerprints accompany operations. Existing embeddings remain tied
 ## Workflows
 
 - **Intake.** Drag and drop or select a JPEG, PNG or WebP. Analyze with no comparison, or choose an explicit authorized scope. If multiple faces are detected, select the matching labelled box from the list. An unusable image yields a recorded outcome instead of a forced match.
-- **Enrollment.** Create a dossier with consent and expiry. Add individual references or batches of up to 30 images. A failed file is listed and later files continue. Consent is checked again before committing each reference. 
+- **Enrollment.** Create a dossier with consent and expiry. Add individual references or batches of up to 30 images. A failed file is listed and later files continue. Consent is checked again before committing each reference.
 - **Cases.** Create an open case, add active subjects by ID, and click **Use in operations** to scope the comparison. Text, Markdown, JSON and CSV attachments up to 256 KiB need a retention authorization and expiration. View past work and associated receipts in its timeline.
 - **Review.** Compare actual aligned face crops and read the raw model score. Confirm applies only to the top eligible candidate above the current review rule. Reject or mark inconclusive when the evidence warrants it. The decision is an operator label, separate from the model output.
 - **Presentation.** Instant disables animation. Operational animates the intake and result display. Cinematic visibly replays recorded events and animates eligible portrait thumbnails as a group. Browser full screen is optional. Reduced-motion settings suppress the replay and CSS motion.

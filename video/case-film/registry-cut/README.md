@@ -28,3 +28,9 @@ PRODUCER_HEADLESS_SHELL_PATH="/Applications/Google Chrome.app/Contents/MacOS/Goo
 Both MP4 exports include selectable English captions. [Read the transcript](transcript.md).
 
 Run `node ../capture.cjs --registry-cut` to record a new live take in an isolated instance. Check the source's first painted frame and update `CAPTURE_LEAD_IN` before preparing a new take. The narration uses ElevenLabs Brian and the score re-edits the original ElevenLabs Music 2.5 cue from the prior film. [Read the original music brief](../music-brief.txt).
+
+## Delivery verification
+
+The 480p export is 854 × 480 at 30 fps with AAC stereo and four optional English caption cues. The two MP4s decoded through all 982 frames. Visual checks covered all four different portraits, both candidate states, the proof screen and the closing fade. The phone file measured −16.58 LUFS integrated and −1.43 dBTP. SHA-256 is `ce15728749402a31992a428b085915a3440fa884a932607520b2ea89cf773012`.
+
+HyperFrames passed its runtime and layout checks. Its craft checks flagged the intentionally fast preview labels, small interface copy and the hold on the receipt.

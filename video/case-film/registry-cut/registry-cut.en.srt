@@ -3,13 +3,13 @@
 Find an enrolled person in a photo and keep a record of the decision. All on your workstation.
 
 2
-00:00:07,032 --> 00:00:12,558
+00:00:06,722 --> 00:00:12,248
 SPECTRE detects both faces. Select one to compare with every eligible reference in the case.
 
 3
-00:00:12,942 --> 00:00:17,493
+00:00:12,632 --> 00:00:17,183
 Adrian Rook is the top candidate. Review the aligned images and record the decision.
 
 4
-00:00:18,643 --> 00:00:25,470
+00:00:18,410 --> 00:00:25,237
 Use it for authorized case review or identity checks against your own registry. Each decision has a receipt you can verify.

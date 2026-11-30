@@ -1,13 +1,13 @@
 {
-  "frames": 34,
-  "source_elapsed_seconds": 12.733,
+  "frames": 35,
+  "source_elapsed_seconds": 12.501,
   "playback_rate": 1,
   "marks_seconds": {
-    "first_scan": 0.599,
-    "two_faces": 2.514,
-    "selected_scan": 5.978,
-    "candidate": 7.382,
-    "confirmation": 10.591
+    "first_scan": 1.105,
+    "two_faces": 2.221,
+    "selected_scan": 5.688,
+    "candidate": 7.072,
+    "confirmation": 10.283
   },
   "observations": [
     {
@@ -21,13 +21,14 @@
       "status": "candidate",
       "faces": 2,
       "candidate": "Adrian Rook",
-      "score": 0.9701075590773777,
+      "score": 0.970107423407592,
       "selected": 0,
-      "evaluated": 4
+      "evaluated": 54
     },
     {
       "action": "review",
       "decision": "confirmed"
     }
-  ]
+  ],
+  "lead_in_frames": 31
 }

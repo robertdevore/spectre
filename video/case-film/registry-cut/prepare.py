@@ -14,8 +14,7 @@ from finish import RATE, command, probe, samples, srt_time
 A = ROOT / "assets"
 INTRO = 5.4
 CLOSE = 5.6
-# First painted frame in the checked-in live capture. Keep all later marks in place.
-CAPTURE_LEAD_IN = 34 / 30
+REEL_LEAD_IN = 1.55
 
 
 def host(name, start, duration, track=1):
@@ -24,15 +23,14 @@ def host(name, start, duration, track=1):
             f'data-composition-src="compositions/{name}.html" data-width="1920" data-height="1080"></div>')
 
 
-def panel(references, match, candidate_time, confirm_time):
+def panel(references, match, comparison_time, candidate_time, confirm_time):
+    # The grid advances by horizontal groups of three. Exposure comes from the edit.
     ordered = [row for row in references if row["name"] != match["candidate"]]
     ordered.extend(row for row in references if row["name"] == match["candidate"])
     photos = "".join(
-        f'<div class="preview-photo" id="scope-photo-{i}"><img src="assets/{escape(row["file"])}" '
-        f'alt=""><span>{escape(row["name"])}</span></div>' for i,row in enumerate(ordered))
-    thumbnails = "".join(
-        f'<img id="scope-thumb-{i}" src="assets/{escape(row["file"])}" alt="{escape(row["name"])}">'
-        for i,row in enumerate(ordered))
+        f'<img src="assets/{escape(row["file"])}" alt="{escape(row["name"])}">'
+        for row in ordered)
+    rows = (len(ordered) + 2) // 3
     name = escape(match["candidate"])
     count = match["evaluated"]
     result = f'''<template>
@@ -41,10 +39,14 @@ def panel(references, match, candidate_time, confirm_time):
   <div id="registry-panel" class="scope-panel" data-layout-allow-overlap>
     <div class="scope-stripe"></div>
     <div class="panel-title mono">AUTHORIZED CASE REGISTRY</div>
-    <div class="panel-status mono"><span class="live-dot"></span>COMPARISON IN PROGRESS</div>
-    <div class="deck" data-layout-allow-overlap>{photos}<div class="deck-caption mono">REFERENCE PREVIEW</div></div>
-    <div class="strip" data-layout-allow-overlap>{thumbnails}</div>
-    <div class="scope-count mono">{len(ordered)} ELIGIBLE REFERENCES</div>
+    <div class="panel-status mono"><span class="live-dot"></span><span class="scope-ready">CASE SCOPE READY</span><span class="scope-active">COMPARISON IN PROGRESS</span></div>
+    <div class="reel-window" data-layout-allow-overlap>
+      <div class="reel" data-layout-allow-overflow>{photos}</div>
+      <div class="reel-mask"></div>
+      <div class="reel-reticle"></div>
+      <div class="reel-beam"></div>
+    </div>
+    <div class="reel-footer mono"><span>REFERENCE PREVIEW</span><span><strong>{len(ordered):02d}</strong> IN SCOPE</span></div>
     <div class="result" data-layout-allow-overlap>
       <div class="result-top mono"><span class="live-dot"></span>TOP CANDIDATE RETURNED</div>
       <h2>{name}</h2>
@@ -62,20 +64,17 @@ def panel(references, match, candidate_time, confirm_time):
   const tl=gsap.timeline({{paused:true}});
   const reveal={candidate_time:.6f};
   const decision={confirm_time:.6f};
-  const step=(reveal-.08)/{len(ordered)};
-  tl.fromTo("#registry-panel",{{opacity:.35,x:35}},{{opacity:1,x:0,duration:.19,ease:"power3.out"}},0);
-  tl.fromTo("#registry-panel .scope-stripe",{{opacity:.36}},{{opacity:1,duration:.42,ease:"sine.inOut",repeat:1,yoyo:true}},0);
-  for(let i=0;i<{len(ordered)};i++){{
-    const at=i*step;
-    if(i>0){{
-      tl.set("#scope-photo-"+(i-1),{{opacity:0}},at);
-      tl.set("#scope-thumb-"+(i-1),{{opacity:.57}},at);
-    }}
-    tl.fromTo("#scope-photo-"+i,{{opacity:0,x:12}},{{opacity:1,x:0,duration:Math.min(step*.45,.095),ease:"sine.out"}},at);
-    tl.set("#scope-thumb-"+i,{{opacity:1,borderColor:"#b4ddbb"}},at);
-  }}
+  const comparison={comparison_time:.6f};
+  tl.fromTo("#registry-panel",{{opacity:.30,x:34}},{{opacity:1,x:0,duration:.19,ease:"power3.out"}},0);
+  tl.fromTo("#registry-panel .reel",{{y:0}},{{y:-{(rows-1)*136},duration:reveal-.04,ease:"none"}},0);
+  tl.set("#registry-panel .scope-ready",{{opacity:0}},comparison);
+  tl.set("#registry-panel .scope-active",{{opacity:1}},comparison);
+  tl.fromTo("#registry-panel .reel-beam",{{opacity:0,y:0}},{{opacity:.85,y:402,duration:reveal-comparison,ease:"none"}},comparison);
+  tl.fromTo("#registry-panel .scope-stripe",{{opacity:.35}},{{opacity:1,duration:.33,ease:"sine.inOut"}},comparison);
   tl.fromTo("#registry-panel .result",{{opacity:0,y:11}},{{opacity:1,y:0,duration:.29,ease:"power3.out"}},reveal);
-  tl.fromTo("#registry-panel",{{borderColor:"#aadcb6"}},{{borderColor:"#8eac95",duration:.55,ease:"sine.out"}},reveal);
+  tl.fromTo("#registry-panel",{{borderColor:"#d2f5d6"}},{{borderColor:"#8eac95",duration:.55,ease:"sine.out"}},reveal);
+  tl.fromTo("#registry-panel .pair",{{opacity:.68,scale:.977}},{{opacity:1,scale:1,duration:.32,ease:"power3.out"}},reveal);
+  tl.fromTo("#registry-panel .result .live-dot",{{scale:1.55}},{{scale:1,duration:.38,ease:"power2.out"}},reveal);
   tl.to("#registry-panel .awaiting",{{opacity:0,duration:.12}},decision);
   tl.fromTo("#registry-panel .confirmed",{{opacity:0,y:7}},{{opacity:1,y:0,duration:.22,ease:"power2.out"}},decision);
   window.__timelines.compare=tl;
@@ -85,17 +84,17 @@ def panel(references, match, candidate_time, confirm_time):
     (ROOT/"compositions/compare.html").write_text(result)
 
 
-def build_html(live, marks, proof_duration, seconds):
-    start_compare=INTRO+marks["selected_scan"]
+def build_html(live, lead_in, marks, proof_duration, seconds):
+    start_compare=INTRO+marks["selected_scan"]-REEL_LEAD_IN
     close_at=INTRO+live+proof_duration
     main=f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>SPECTRE · Case 014</title>
 <link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="style.css">
 <script src="assets/gsap.min.js"></script><script>window.__timelines={{}};</script></head>
 <body><main id="registry-film" data-composition-id="registry-film" data-width="1920" data-height="1080" data-fps="30" data-duration="{seconds:.6f}">
-{host("open",0,INTRO+CAPTURE_LEAD_IN)}
-<video id="case-footage" class="clip live-plate" src="assets/live-case.mp4" data-start="{INTRO+CAPTURE_LEAD_IN:.6f}" data-duration="{live-CAPTURE_LEAD_IN:.6f}" data-media-start="{CAPTURE_LEAD_IN:.6f}" data-track-index="2" muted playsinline data-layout-allow-overflow></video>
-{host("compare",start_compare,live-marks["selected_scan"],3)}
+{host("open",0,INTRO+lead_in)}
+<video id="case-footage" class="clip live-plate" src="assets/live-case.mp4" data-start="{INTRO+lead_in:.6f}" data-duration="{live-lead_in:.6f}" data-media-start="{lead_in:.6f}" data-track-index="2" muted playsinline data-layout-allow-overflow></video>
+{host("compare",start_compare,INTRO+live-start_compare,3)}
 {host("proof",INTRO+live,proof_duration)}
 {host("close",close_at,CLOSE)}
 <audio id="registry-master" class="clip" src="assets/mix.m4a" data-start="0" data-duration="{seconds:.6f}" data-track-index="5" data-volume="1"></audio>
@@ -157,14 +156,16 @@ def main():
     take=json.loads((A/"case-timing.json").read_text())
     references=json.loads((A/"references.json").read_text())
     match=next(row for row in take["observations"] if row["status"]=="candidate")
-    assert take["playback_rate"]==1 and match["evaluated"]==len(references)==4
+    assert take["playback_rate"]==1 and match["evaluated"]==len(references)
     marks=take["marks_seconds"]
-    panel(references,match,marks["candidate"]-marks["selected_scan"],marks["confirmation"]-marks["selected_scan"])
+    lead_in=take["lead_in_frames"]/30
+    start=marks["selected_scan"]-REEL_LEAD_IN
+    panel(references,match,REEL_LEAD_IN,marks["candidate"]-start,marks["confirmation"]-start)
     live=int(probe(A/"live-case.mp4")["nb_frames"])/30
     proof_duration=9.0
     seconds=INTRO+live+proof_duration+CLOSE
     voice_mix(marks,live,seconds)
-    build_html(live,marks,proof_duration,seconds)
+    build_html(live,lead_in,marks,proof_duration,seconds)
     print(json.dumps({"total_seconds":seconds,"live_seconds":live,"top_candidate_at_seconds":INTRO+marks["candidate"]}))
 
 

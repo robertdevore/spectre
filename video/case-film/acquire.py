@@ -10,20 +10,20 @@ sys.path.insert(0, str(ROOT.parent / "tools"))
 from voice import credentials, DirectRequest, VOICE
 
 
-def main(kind):
+def main(kind, root=ROOT):
     score = kind == "score"
-    dest = ROOT / ("assets/case-score.mp3" if score else f"assets/voice-{kind}.mp3")
+    dest = root / ("assets/case-score.mp3" if score else f"assets/voice-{kind}.mp3")
     if dest.exists():
         return
     if score:
         payload = {
-            "prompt":(ROOT/"music-brief.txt").read_text().strip(),
+            "prompt":(root/"music-brief.txt").read_text().strip(),
             "music_length_ms":45000, "model_id":"music_v2_5", "force_instrumental":True,
         }
         endpoint = "music?output_format=mp3_48000_192"
     else:
         index = int(kind)-1
-        paragraphs = (ROOT/"transcript.md").read_text().strip().split("\n\n")[1:]
+        paragraphs = (root/"transcript.md").read_text().strip().split("\n\n")[1:]
         payload = {
             "text":paragraphs[index], "model_id":"eleven_multilingual_v2",
             "voice_settings":{"stability":.56,"similarity_boost":.8,"style":.12,"speed":.97,"use_speaker_boost":True},
@@ -49,4 +49,4 @@ def main(kind):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], Path(sys.argv[2]).resolve() if len(sys.argv)>2 else ROOT)

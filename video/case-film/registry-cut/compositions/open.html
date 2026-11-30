@@ -1,0 +1,19 @@
+<template>
+  <style>#root{position:absolute;inset:0}</style>
+  <div id="root" data-composition-id="open" data-width="1920" data-height="1080">
+    <div class="scene" id="registry-opening" data-layout-allow-overlap>
+      <div class="rail mono"><span class="signature"><img src="assets/mark.svg" alt="">SPECTRE</span><span>CASE 014 / ADRIAN ROOK</span></div>
+      <div class="serial" aria-hidden="true" data-layout-allow-overlap>014</div>
+      <div class="open-title" data-layout-allow-overlap><h1>Find an enrolled<br>person in a photo.</h1><p>Compare inside an authorized registry.<br>Keep a record of the decision.</p></div>
+      <div class="scope-label mono">ON-DEVICE CASE REVIEW</div>
+    </div>
+  </div>
+  <script>{
+    const tl=gsap.timeline({paused:true});
+    tl.fromTo("#registry-opening .serial",{x:70,opacity:.27},{x:0,opacity:1,duration:4.2,ease:"sine.out"},0);
+    tl.fromTo("#registry-opening h1",{y:24,opacity:.55},{y:0,opacity:1,duration:.62,ease:"power3.out"},.09);
+    tl.fromTo("#registry-opening p",{y:19,opacity:0},{y:0,opacity:1,duration:.44,ease:"power2.out"},.77);
+    tl.fromTo("#registry-opening .scope-label",{y:17,opacity:0},{y:0,opacity:1,duration:.44,ease:"power2.out"},2.07);
+    window.__timelines.open=tl;
+  }</script>
+</template>

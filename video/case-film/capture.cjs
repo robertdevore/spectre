@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const workspace = path.resolve(__dirname,"../..");
-const assets = path.join(__dirname,"assets");
+const registryCut = process.argv.includes("--registry-cut");
+const project = registryCut ? path.join(__dirname,"registry-cut") : __dirname;
+const assets = path.join(project,"assets");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),"spectre-case-film-"));
 const {chromium} = require(process.env.SPECTRE_PLAYWRIGHT ||
   path.join(workspace,".state/lens-deps/node_modules/playwright-core"));
@@ -14,20 +16,38 @@ const pause = (ms) => new Promise((resolve)=>setTimeout(resolve,ms));
 const id = () => require("node:crypto").randomUUID();
 const read = (name) => fs.readFileSync(path.join(workspace,"fixtures",name+".webp"));
 
-async function provision(base, secret) {
-  const rpc = async (action,data) => {
+function connect(base, secret) {
+  return async (action,data) => {
     const res = await fetch(base+"/api/v1",{method:"POST",headers:{
       "X-Spectre-Access":secret,"Content-Type":"application/json"},body:JSON.stringify({action,data})});
     const body = await res.json();
     if (!res.ok) throw new Error(action+": "+JSON.stringify(body));
     return body;
   };
+}
+
+async function provision(rpc) {
   const recordCase = await rpc("case_save",{title:"Case 014 / Reference lead",description:"Staged product-film case."});
-  for (const [name,fixture] of [["Adrian Rook","probe"],["Ada West","ash"],["Elias Stone","stone"]]) {
+  const enrollmentList = [["Adrian Rook","probe"],["Ada West","ash"],["Elias Stone","stone"]];
+  if (registryCut) enrollmentList.splice(2,0,["Mara Vale","vale"]);
+  const included = [];
+  for (const [name,fixture] of enrollmentList) {
     const subject = await rpc("subject_create",{name,consent:true,consent_record:"Fictional production fixture authorized for this capture.",scope:"comparison_export",days:1});
     const enrollment = await rpc("job",{id:id(),kind:"enroll",subject:subject.id,image:read(fixture).toString("base64")});
     if (enrollment.status!=="enrolled") throw new Error("Fixture enrollment failed");
     await rpc("case_link",{id:recordCase.id,subject:subject.id});
+    included.push({id:subject.id,name});
+  }
+  if (registryCut) {
+    const all = await rpc("portraits",{});
+    const eligible = included.map((subject,index)=>{
+      const portrait = all.find(item=>item.id===subject.id || item.name===subject.name);
+      if (!portrait?.thumbnail) throw new Error("Enrolled reference unavailable: "+subject.name);
+      const file = `reference-${String(index+1).padStart(2,"0")}.webp`;
+      fs.writeFileSync(path.join(assets,file),Buffer.from(portrait.thumbnail,"base64"));
+      return {name:subject.name,file};
+    });
+    fs.writeFileSync(path.join(assets,"references.json"),JSON.stringify(eligible,null,2)+"\n");
   }
   return recordCase.id;
 }
@@ -60,9 +80,15 @@ async function record(page, caseID) {
     try {request=response.request().postDataJSON();} catch {return;}
     if (!["job","review"].includes(request.action)) return;
     const body=await response.json();
+    if (registryCut && body.status==="candidate") {
+      const best=body.candidates?.[0];
+      if (!body.aligned || !best?.thumbnail) throw new Error("Aligned comparison media unavailable");
+      fs.writeFileSync(path.join(assets,"matched-probe.webp"),Buffer.from(body.aligned,"base64"));
+      fs.writeFileSync(path.join(assets,"matched-reference.webp"),Buffer.from(best.thumbnail,"base64"));
+    }
     responses.push({action:request.action,status:body.status,decision:body.decision,
       faces:body.faces?.length,candidate:body.candidates?.[0]?.name,score:body.candidates?.[0]?.score,
-      selected:body.selected});
+      selected:body.selected,evaluated:body.evaluated});
   });
   cdp.on("Page.screencastFrame",({data,metadata,sessionId})=>{
     cdp.send("Page.screencastFrameAck",{sessionId}).catch(()=>{});
@@ -95,7 +121,7 @@ async function record(page, caseID) {
   mark("confirmation");
   await pause(1800);
   await cdp.send("Page.stopScreencast");
-  await page.screenshot({path:path.join(__dirname,"review","confirmed.png")});
+  await page.screenshot({path:path.join(project,"review","confirmed.png")});
   const first=frames[0].time;
   const elapsed=Date.now()/1000-first;
   if(frames.length<30 || !(elapsed>10 && elapsed<38)) throw new Error("Unexpected recording length or cadence");
@@ -114,14 +140,23 @@ async function record(page, caseID) {
      marks_seconds:Object.fromEntries(Object.entries(marks).map(([key,value])=>[key,+(value-first).toFixed(3)])),
      observations:responses};
   fs.writeFileSync(path.join(assets,"case-timing.json"),JSON.stringify(evidence,null,2)+"\n");
+  if (registryCut) {
+    const comparison = responses.find((item)=>item.status==="candidate");
+    if (comparison?.evaluated !== 4) throw new Error("Comparison did not evaluate the four enrolled references");
+    await page.getByRole("navigation").getByText("History",{exact:true}).click();
+    await page.getByRole("button",{name:"Receipts",exact:true}).first().click();
+    await page.locator("#dialog-content summary").first().click();
+    await page.locator("#detail-dialog").screenshot({path:path.join(assets,"case-receipt.png")});
+  }
   console.log(JSON.stringify(evidence));
 }
 
 async function main() {
-  fs.mkdirSync(path.join(__dirname,"review"),{recursive:true});
+  fs.mkdirSync(path.join(project,"review"),{recursive:true});
+  fs.mkdirSync(assets,{recursive:true});
   const url=cli("start");
   const secret=cli("access");
-  const caseID=await provision(url,secret);
+  const caseID=await provision(connect(url,secret));
   const browser=await chromium.launch({executablePath: process.env.SPECTRE_CHROME ||
      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
      args:["--disable-background-networking","--disable-component-update"]});

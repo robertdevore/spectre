@@ -2,6 +2,8 @@
 
 A 20-second case film. The edit identifies Adrian Rook as the reference lead, then follows one uninterrupted workstation capture through detection of both faces, selection of Face 1, the case-scoped comparison and manual confirmation. A camera move enlarges both faces during the first scan, then returns to the full workspace. The live segment plays at its captured speed.
 
+The [Registry Cut](registry-cut/README.md) is the newer edit, with all four authorized reference portraits, the live candidate reveal and a longer close.
+
 ## Files
 
 - `dist/SPECTRE-Case-014.mp4` is the 1080p film. `dist/SPECTRE-Case-014-480p.mp4` is the phone version.

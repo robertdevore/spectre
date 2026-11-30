@@ -1,0 +1,46 @@
+<template>
+<style>#root{position:absolute;inset:0}</style>
+<div id="root" data-composition-id="compare" data-width="1920" data-height="1080">
+  <div id="registry-panel" class="scope-panel" data-layout-allow-overlap>
+    <div class="scope-stripe"></div>
+    <div class="panel-title mono">AUTHORIZED CASE REGISTRY</div>
+    <div class="panel-status mono"><span class="live-dot"></span>COMPARISON IN PROGRESS</div>
+    <div class="deck" data-layout-allow-overlap><div class="preview-photo" id="scope-photo-0"><img src="assets/reference-02.webp" alt=""><span>Ada West</span></div><div class="preview-photo" id="scope-photo-1"><img src="assets/reference-03.webp" alt=""><span>Mara Vale</span></div><div class="preview-photo" id="scope-photo-2"><img src="assets/reference-04.webp" alt=""><span>Elias Stone</span></div><div class="preview-photo" id="scope-photo-3"><img src="assets/reference-01.webp" alt=""><span>Adrian Rook</span></div><div class="deck-caption mono">REFERENCE PREVIEW</div></div>
+    <div class="strip" data-layout-allow-overlap><img id="scope-thumb-0" src="assets/reference-02.webp" alt="Ada West"><img id="scope-thumb-1" src="assets/reference-03.webp" alt="Mara Vale"><img id="scope-thumb-2" src="assets/reference-04.webp" alt="Elias Stone"><img id="scope-thumb-3" src="assets/reference-01.webp" alt="Adrian Rook"></div>
+    <div class="scope-count mono">4 ELIGIBLE REFERENCES</div>
+    <div class="result" data-layout-allow-overlap>
+      <div class="result-top mono"><span class="live-dot"></span>TOP CANDIDATE RETURNED</div>
+      <h2>Adrian Rook</h2>
+      <div class="pair">
+        <figure><img src="assets/matched-probe.webp" alt=""><figcaption class="mono">SELECTED FACE</figcaption></figure>
+        <figure><img src="assets/matched-reference.webp" alt=""><figcaption class="mono">ENROLLED REFERENCE</figcaption></figure>
+      </div>
+      <div class="measure"><strong>0.970</strong><span class="mono">COSINE SIMILARITY</span></div>
+      <div class="review-chip awaiting mono">4 COMPARED · REVIEW PENDING</div>
+      <div class="review-chip confirmed mono">4 COMPARED · OPERATOR CONFIRMED</div>
+    </div>
+  </div>
+</div>
+<script>{
+  const tl=gsap.timeline({paused:true});
+  const reveal=1.404000;
+  const decision=4.613000;
+  const step=(reveal-.08)/4;
+  tl.fromTo("#registry-panel",{opacity:.35,x:35},{opacity:1,x:0,duration:.19,ease:"power3.out"},0);
+  tl.fromTo("#registry-panel .scope-stripe",{opacity:.36},{opacity:1,duration:.42,ease:"sine.inOut",repeat:1,yoyo:true},0);
+  for(let i=0;i<4;i++){
+    const at=i*step;
+    if(i>0){
+      tl.set("#scope-photo-"+(i-1),{opacity:0},at);
+      tl.set("#scope-thumb-"+(i-1),{opacity:.57},at);
+    }
+    tl.fromTo("#scope-photo-"+i,{opacity:0,x:12},{opacity:1,x:0,duration:Math.min(step*.45,.095),ease:"sine.out"},at);
+    tl.set("#scope-thumb-"+i,{opacity:1,borderColor:"#b4ddbb"},at);
+  }
+  tl.fromTo("#registry-panel .result",{opacity:0,y:11},{opacity:1,y:0,duration:.29,ease:"power3.out"},reveal);
+  tl.fromTo("#registry-panel",{borderColor:"#aadcb6"},{borderColor:"#8eac95",duration:.55,ease:"sine.out"},reveal);
+  tl.to("#registry-panel .awaiting",{opacity:0,duration:.12},decision);
+  tl.fromTo("#registry-panel .confirmed",{opacity:0,y:7},{opacity:1,y:0,duration:.22,ease:"power2.out"},decision);
+  window.__timelines.compare=tl;
+}</script>
+</template>

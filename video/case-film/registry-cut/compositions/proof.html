@@ -1,0 +1,24 @@
+<template>
+  <style>#root{position:absolute;inset:0}</style>
+  <div id="root" data-composition-id="proof" data-width="1920" data-height="1080">
+    <div class="scene" id="registry-proof" data-layout-allow-overlap>
+      <div class="rail mono"><span class="signature"><img src="assets/mark.svg" alt="">SPECTRE</span><span>CASE 014 / REVIEW RECORDED</span></div>
+      <div class="proof-copy" data-layout-allow-overlap><h2>A decision<br>you can verify.</h2><p>One local workstation, from photo to receipt.</p>
+        <div class="uses"><div>Authorized case review</div><div>Consented identity checks</div></div>
+      </div>
+      <div class="receipt" data-layout-allow-overlap><img src="assets/case-receipt.png" alt="Actual recorded case receipt"></div>
+      <div class="receipt-stamp mono">REVIEW RECEIPT</div>
+      <div class="pipeline mono">YUNET DETECTION · SFACE COMPARISON · KUJO EVIDENCE</div>
+    </div>
+  </div>
+  <script>{
+    const tl=gsap.timeline({paused:true});
+    tl.fromTo("#registry-proof h2",{opacity:.2,y:22},{opacity:1,y:0,duration:.61,ease:"power3.out"},.04);
+    tl.fromTo("#registry-proof p",{opacity:0,y:16},{opacity:1,y:0,duration:.44,ease:"power2.out"},.58);
+    tl.fromTo("#registry-proof .receipt",{opacity:0,x:44},{opacity:1,x:0,duration:.65,ease:"power3.out"},.28);
+    tl.fromTo("#registry-proof .receipt-stamp",{opacity:0,y:12},{opacity:1,y:0,duration:.4,ease:"power2.out"},1.09);
+    tl.fromTo("#registry-proof .uses div",{opacity:0,y:21},{opacity:1,y:0,duration:.44,stagger:1.08,ease:"power2.out"},1.38);
+    tl.fromTo("#registry-proof .pipeline",{opacity:0,x:-24},{opacity:1,x:0,duration:.44,ease:"power2.out"},4.15);
+    window.__timelines.proof=tl;
+  }</script>
+</template>

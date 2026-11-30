@@ -5,6 +5,7 @@ A 20-second case film. The edit identifies Adrian Rook as the reference lead, th
 ## Files
 
 - `dist/SPECTRE-Case-014.mp4` is the 1080p film. `dist/SPECTRE-Case-014-480p.mp4` is the phone version.
+- [Download the 480p phone export](delivery/SPECTRE-Case-014-480p.mp4) from the private GitHub repository.
 - `index.html` is the full editable HyperFrames sequence. `bookends.template` defines the two title shots as an intermediate composition.
 - `transcript.md` and `case-014.en.srt` contain the narration and optional captions.
 - `assets/case-score.mp3` is the original instrumental cue. `music-brief.txt` preserves its commission. The mixed master is `assets/mix.m4a`.

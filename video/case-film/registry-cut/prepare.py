@@ -24,13 +24,12 @@ def host(name, start, duration, track=1):
 
 
 def panel(references, match, comparison_time, candidate_time, confirm_time):
-    # The grid advances by horizontal groups of three. Exposure comes from the edit.
+    # Hard cuts keep exactly one registry portrait visible at a time.
     ordered = [row for row in references if row["name"] != match["candidate"]]
     ordered.extend(row for row in references if row["name"] == match["candidate"])
     photos = "".join(
         f'<img src="assets/{escape(row["file"])}" alt="{escape(row["name"])}">'
         for row in ordered)
-    rows = (len(ordered) + 2) // 3
     name = escape(match["candidate"])
     count = match["evaluated"]
     result = f'''<template>
@@ -38,15 +37,18 @@ def panel(references, match, comparison_time, candidate_time, confirm_time):
 <div id="root" data-composition-id="compare" data-width="1920" data-height="1080">
   <div id="registry-panel" class="scope-panel" data-layout-allow-overlap>
     <div class="scope-stripe"></div>
+    <div class="reel-preview" data-layout-allow-overlap>
     <div class="panel-title mono">AUTHORIZED CASE REGISTRY</div>
     <div class="panel-status mono"><span class="live-dot"></span><span class="scope-ready">CASE SCOPE READY</span><span class="scope-active">COMPARISON IN PROGRESS</span></div>
     <div class="reel-window" data-layout-allow-overlap>
-      <div class="reel" data-layout-allow-overflow>{photos}</div>
-      <div class="reel-mask"></div>
-      <div class="reel-reticle"></div>
-      <div class="reel-beam"></div>
+      <div class="reel-viewport" data-layout-allow-overlap>
+        {photos}
+        <div class="reel-beam"></div>
+        <div class="reel-reticle"></div>
+      </div>
     </div>
     <div class="reel-footer mono"><span>REFERENCE PREVIEW</span><span><strong>{len(ordered):02d}</strong> IN SCOPE</span></div>
+    </div>
     <div class="result" data-layout-allow-overlap>
       <div class="result-top mono"><span class="live-dot"></span>TOP CANDIDATE RETURNED</div>
       <h2>{name}</h2>
@@ -66,11 +68,18 @@ def panel(references, match, comparison_time, candidate_time, confirm_time):
   const decision={confirm_time:.6f};
   const comparison={comparison_time:.6f};
   tl.fromTo("#registry-panel",{{opacity:.30,x:34}},{{opacity:1,x:0,duration:.19,ease:"power3.out"}},0);
-  tl.fromTo("#registry-panel .reel",{{y:0}},{{y:-{(rows-1)*136},duration:reveal-.04,ease:"none"}},0);
+  const portraits=document.querySelectorAll("#registry-panel .reel-viewport img");
+  const dwell=reveal/portraits.length;
+  tl.set(portraits[0],{{visibility:"visible"}},0);
+  for(let index=1;index<portraits.length;index++){{
+    tl.set(portraits[index-1],{{visibility:"hidden"}},index*dwell);
+    tl.set(portraits[index],{{visibility:"visible"}},index*dwell);
+  }}
   tl.set("#registry-panel .scope-ready",{{opacity:0}},comparison);
   tl.set("#registry-panel .scope-active",{{opacity:1}},comparison);
-  tl.fromTo("#registry-panel .reel-beam",{{opacity:0,y:0}},{{opacity:.85,y:402,duration:reveal-comparison,ease:"none"}},comparison);
+  tl.fromTo("#registry-panel .reel-beam",{{opacity:0,y:0}},{{opacity:.85,y:354,duration:reveal-comparison,ease:"none"}},comparison);
   tl.fromTo("#registry-panel .scope-stripe",{{opacity:.35}},{{opacity:1,duration:.33,ease:"sine.inOut"}},comparison);
+  tl.set("#registry-panel .reel-preview",{{visibility:"hidden"}},reveal);
   tl.fromTo("#registry-panel .result",{{opacity:0,y:11}},{{opacity:1,y:0,duration:.29,ease:"power3.out"}},reveal);
   tl.fromTo("#registry-panel",{{borderColor:"#d2f5d6"}},{{borderColor:"#8eac95",duration:.55,ease:"sine.out"}},reveal);
   tl.fromTo("#registry-panel .pair",{{opacity:.68,scale:.977}},{{opacity:1,scale:1,duration:.32,ease:"power3.out"}},reveal);

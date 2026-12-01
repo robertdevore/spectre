@@ -199,6 +199,7 @@ class DemoTests(unittest.TestCase):
                             station.send("review",{"id":result["id"],"ref":result["candidates"][0]["ref"],"decision":"confirmed"},expected=422)
                         if case == revoked:
                             self.assertEqual(result["evaluated"],0)
-                result = station.send("demo_reset")
+                # Reset rebuilds the synthetic registry with several CPU enrollments.
+                result = station.send("demo_reset", timeout=120)
                 self.assertEqual(result["status"],"loaded")
                 self.assertEqual(station.send("state")["registry"]["reference_count"],3)

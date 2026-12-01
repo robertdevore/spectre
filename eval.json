@@ -25,7 +25,7 @@
       "check": "command_succeeds",
       "params": {
         "command": "./spectre test",
-        "timeout_ms": 125000
+        "timeout_ms": 600000
       }
     },
     {

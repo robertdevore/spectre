@@ -39,7 +39,7 @@ class Station:
             raise RuntimeError(f"{cmd}: {result.stderr.strip()}")
         return result
 
-    def send(self, action, data=None, *, auth=True, headers=None, expected=200):
+    def send(self, action, data=None, *, auth=True, headers=None, expected=200, timeout=32):
         request_headers = {"Content-Type":"application/json"}
         if auth:
             request_headers["X-Spectre-Access"] = (self.state / "access.key").read_text().strip()
@@ -48,7 +48,7 @@ class Station:
         message = json.dumps({"action":action,"data":data or {}}).encode()
         request = Request(self.url + "/api/v1", message, request_headers)
         try:
-            response = HTTP.open(request,timeout=32)
+            response = HTTP.open(request,timeout=timeout)
         except HTTPError as error:
             response = error
         with response:

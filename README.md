@@ -8,6 +8,8 @@ A local biometric workstation for face analysis and comparison against an explic
 
 ## Installation
 
+Download and extract the source archive for [SPECTRE v0.1.0](https://github.com/robertdevore/spectre/releases/tag/v0.1.0), or check out the `v0.1.0` tag. Run the commands below from the source directory.
+
 Use Intel macOS 14 or later, Python 3.11, Kujo 1.10.x on `PATH`, and a current desktop browser. The hashed installation lock targets Intel macOS. Installation fetches the locked wheels and the pinned model artifacts once. Runtime use is offline.
 
 ```sh
@@ -56,4 +58,4 @@ Add `--mode demo`, `--state-root /absolute/private/path` or `--port 8742` as nee
 - [Ecosystem audit](docs/discovery.md)
 - [Implementation and release report](docs/release.md)
 
-The [product walkthrough project](video/README.md) includes the narration transcript and editable HyperFrames source.
+Watch the [Case 014 walkthrough in 1080p](video/case-film/registry-cut/delivery/SPECTRE-Case-014-Registry-Single-Portrait-1080p.mp4). The [walkthrough project](video/case-film/registry-cut/README.md) includes the narration transcript and editable HyperFrames source.
